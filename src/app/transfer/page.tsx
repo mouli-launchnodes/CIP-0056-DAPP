@@ -24,6 +24,8 @@ interface TransferResult {
 
 interface BalanceInfo {
   available: string
+  locked?: string
+  total?: string
   token: string
 }
 
@@ -319,9 +321,34 @@ function TransferTokensContent() {
                       Checking balance for {senderPartyId.substring(0, 20)}...
                     </div>
                   ) : balanceInfo ? (
-                    <div className="flex items-center text-success">
-                      <CheckCircle className="mr-2 h-4 w-4" />
-                      <span><strong>Available Balance:</strong> {balanceInfo.available} {balanceInfo.token}</span>
+                    <div className="space-y-3">
+                      {parseFloat(balanceInfo.available) > 0 ? (
+                        <div className="flex items-center text-success">
+                          <CheckCircle className="mr-2 h-4 w-4" />
+                          <span><strong>Available Balance:</strong> {balanceInfo.available} {balanceInfo.token}</span>
+                        </div>
+                      ) : (
+                        <div className="flex items-center text-warning">
+                          <AlertTriangle className="mr-2 h-4 w-4" />
+                          <span><strong>Available Balance:</strong> 0 {balanceInfo.token}</span>
+                        </div>
+                      )}
+                      {balanceInfo.locked && parseFloat(balanceInfo.locked) > 0 && (
+                        <div className="flex items-center text-warning">
+                          <AlertTriangle className="mr-2 h-4 w-4" />
+                          <span><strong>Locked in Proposals:</strong> {balanceInfo.locked} {balanceInfo.token}</span>
+                        </div>
+                      )}
+                      {balanceInfo.locked && parseFloat(balanceInfo.locked) > 0 && (
+                        <p className="text-xs text-muted-foreground">
+                          Locked tokens are in pending transfer proposals. They will be available again if the recipient rejects the transfer.
+                        </p>
+                      )}
+                      {balanceInfo.total && (
+                        <div className="text-xs text-muted-foreground pt-2 border-t border-border">
+                          <strong>Total Balance:</strong> {balanceInfo.total} {balanceInfo.token}
+                        </div>
+                      )}
                     </div>
                   ) : (
                     <div className="space-y-2">
@@ -333,7 +360,7 @@ function TransferTokensContent() {
                         <p>Checking: {senderPartyId}</p>
                         <p>Token: {selectedTokenId}</p>
                         {currentUserPartyId && senderPartyId !== currentUserPartyId && (
-                          <p className="text-warning">⚠️ You're checking a different Party ID than your logged-in account</p>
+                          <p className="text-warning">You are checking a different Party ID than your logged-in account</p>
                         )}
                       </div>
                     </div>

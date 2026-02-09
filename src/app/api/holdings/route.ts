@@ -75,13 +75,31 @@ export async function GET(request: NextRequest) {
           }
         }
 
-        if (tokenHolding) {
-          console.log(`=== Found holding: ${targetTokenName} = ${tokenHolding.holding.amount} ===`)
+        // Also check for tokens locked in pending transfer proposals
+        let lockedAmount = '0'
+        try {
+          const pendingProposals = await damlClient.getPendingTransferProposalsAsSender(partyId)
+          const lockedForToken = pendingProposals
+            .filter(p => p.proposal.tokenName === targetTokenName)
+            .reduce((sum, p) => sum + parseFloat(p.proposal.transferAmount || '0') + parseFloat(p.proposal.senderRemainingAmount || '0'), 0)
+          lockedAmount = lockedForToken.toString()
+          console.log(`Locked in proposals for ${targetTokenName}: ${lockedAmount}`)
+        } catch (proposalError) {
+          console.log('Could not check pending proposals:', proposalError)
+        }
+
+        const availableAmount = tokenHolding ? tokenHolding.holding.amount : '0'
+        const totalBalance = parseFloat(availableAmount) + parseFloat(lockedAmount)
+
+        if (tokenHolding || parseFloat(lockedAmount) > 0) {
+          console.log(`=== Balance for ${targetTokenName}: available=${availableAmount}, locked=${lockedAmount}, total=${totalBalance} ===`)
           return NextResponse.json({
             success: true,
             balance: {
-              available: tokenHolding.holding.amount,
-              token: tokenHolding.holding.tokenName
+              available: availableAmount,
+              locked: lockedAmount,
+              total: totalBalance.toString(),
+              token: targetTokenName
             }
           })
         }
@@ -96,6 +114,8 @@ export async function GET(request: NextRequest) {
           success: true,
           balance: {
             available: '0',
+            locked: '0',
+            total: '0',
             token: targetTokenName
           }
         })

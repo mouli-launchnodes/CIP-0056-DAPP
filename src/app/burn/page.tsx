@@ -26,6 +26,8 @@ interface BurnResult {
 
 interface BalanceInfo {
   available: string
+  locked?: string
+  total?: string
   token: string
 }
 
@@ -378,6 +380,17 @@ function BurnTokensContent() {
                     <div className="text-sm text-muted-foreground">
                       {balanceInfo.token} available for burning
                     </div>
+                    {balanceInfo.locked && parseFloat(balanceInfo.locked) > 0 && (
+                      <div className="flex items-center gap-2 text-warning text-sm">
+                        <AlertTriangle className="h-4 w-4" />
+                        <span>{parseFloat(balanceInfo.locked).toLocaleString()} locked in pending transfers</span>
+                      </div>
+                    )}
+                    {balanceInfo.total && parseFloat(balanceInfo.locked || '0') > 0 && (
+                      <div className="text-xs text-muted-foreground">
+                        Total balance (including locked): {parseFloat(balanceInfo.total).toLocaleString()}
+                      </div>
+                    )}
                     {burnAmount > 0 && (
                       <div className="pt-4 border-t border-accent-border">
                         <div className="flex justify-between text-sm">

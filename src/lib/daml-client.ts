@@ -47,24 +47,24 @@ export interface MintRequest {
   mintAmount: string
 }
 
-// DAML template IDs - Updated with token locking for transfer proposals
-// New version (f052740a) has proper token locking; old version (a3c384a3) had stale holdingId issue
+// DAML template IDs - Updated with merge-on-accept/reject to handle duplicate keys
+// New version (57a1a4e4) merges holdings on accept/reject; old version (f052740a) had duplicate key issue
 export const TEMPLATE_IDS = {
   // New template IDs (used for creating new contracts)
+  TokenMetadata: '57a1a4e4e80c9b17935e018f09c875201226ed474d3e9abe76c27d0184db4356:CIP0056Token:TokenMetadata',
+  TokenHolding: '57a1a4e4e80c9b17935e018f09c875201226ed474d3e9abe76c27d0184db4356:CIP0056Token:TokenHolding',
+  TransferProposal: '57a1a4e4e80c9b17935e018f09c875201226ed474d3e9abe76c27d0184db4356:CIP0056Token:TransferProposal',
+  PartyRegistration: '57a1a4e4e80c9b17935e018f09c875201226ed474d3e9abe76c27d0184db4356:CIP0056Token:PartyRegistration',
+  MintRequest: '57a1a4e4e80c9b17935e018f09c875201226ed474d3e9abe76c27d0184db4356:CIP0056Token:MintRequest'
+}
+
+// Legacy template IDs for backward compatibility (query only)
+export const LEGACY_TEMPLATE_IDS = {
   TokenMetadata: 'f052740a181af047e442276563a56be16cd8d58f9aba61d0d182a3b2a060c329:CIP0056Token:TokenMetadata',
   TokenHolding: 'f052740a181af047e442276563a56be16cd8d58f9aba61d0d182a3b2a060c329:CIP0056Token:TokenHolding',
   TransferProposal: 'f052740a181af047e442276563a56be16cd8d58f9aba61d0d182a3b2a060c329:CIP0056Token:TransferProposal',
   PartyRegistration: 'f052740a181af047e442276563a56be16cd8d58f9aba61d0d182a3b2a060c329:CIP0056Token:PartyRegistration',
   MintRequest: 'f052740a181af047e442276563a56be16cd8d58f9aba61d0d182a3b2a060c329:CIP0056Token:MintRequest'
-}
-
-// Legacy template IDs for backward compatibility (query only)
-export const LEGACY_TEMPLATE_IDS = {
-  TokenMetadata: 'a3c384a38bc5ae48aa8420f8ff6287f583586d2213137889884dce7957905d8c:CIP0056Token:TokenMetadata',
-  TokenHolding: 'a3c384a38bc5ae48aa8420f8ff6287f583586d2213137889884dce7957905d8c:CIP0056Token:TokenHolding',
-  TransferProposal: 'a3c384a38bc5ae48aa8420f8ff6287f583586d2213137889884dce7957905d8c:CIP0056Token:TransferProposal',
-  PartyRegistration: 'a3c384a38bc5ae48aa8420f8ff6287f583586d2213137889884dce7957905d8c:CIP0056Token:PartyRegistration',
-  MintRequest: 'a3c384a38bc5ae48aa8420f8ff6287f583586d2213137889884dce7957905d8c:CIP0056Token:MintRequest'
 }
 
 // Removed fallback storage - application now requires DAML ledger to be available
@@ -872,6 +872,49 @@ class DamlLedgerClient {
 
     } catch (error) {
       console.error('Failed to get transfer proposals:', error)
+      return []
+    }
+  }
+
+  // Get pending transfer proposals where party is the SENDER (currentOwner)
+  // Used to show locked tokens in balance
+  async getPendingTransferProposalsAsSender(party: string): Promise<Array<{ contractId: string; proposal: any }>> {
+    try {
+      console.log(`Getting pending transfer proposals where ${party} is sender`)
+
+      this.checkAvailability()
+
+      // Query proposals where currentOwner = party
+      const queryRequest = {
+        templateIds: [TEMPLATE_IDS.TransferProposal, LEGACY_TEMPLATE_IDS.TransferProposal],
+        query: {
+          currentOwner: party
+        }
+      }
+
+      const result = await this.makeRequest('query', 'POST', queryRequest, party)
+
+      if (result.result && result.result.length > 0) {
+        const proposals = result.result.map((contract: any) => ({
+          contractId: contract.contractId,
+          proposal: {
+            issuer: contract.payload.issuer,
+            currentOwner: contract.payload.currentOwner,
+            newOwner: contract.payload.newOwner,
+            tokenName: contract.payload.tokenName,
+            transferAmount: contract.payload.transferAmount,
+            senderRemainingAmount: contract.payload.senderRemainingAmount || '0'
+          }
+        }))
+
+        console.log(`Found ${proposals.length} outgoing transfer proposals for party: ${party}`)
+        return proposals
+      }
+
+      return []
+
+    } catch (error) {
+      console.error('Failed to get outgoing transfer proposals:', error)
       return []
     }
   }

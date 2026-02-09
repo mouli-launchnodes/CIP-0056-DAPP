@@ -143,34 +143,59 @@ template TransferProposal
     choice AcceptTransfer : (ContractId TokenHolding, Optional (ContractId TokenHolding))
       controller newOwner
       do
-        -- Create new holding for recipient
-        newHolding <- create TokenHolding with
-          issuer = issuer
-          owner = newOwner
-          tokenName = tokenName
-          amount = transferAmount
+        -- Check if recipient already has a holding for this token
+        existingRecipientHolding <- lookupByKey @TokenHolding (issuer, newOwner, tokenName)
+        newHolding <- case existingRecipientHolding of
+          None ->
+            -- No existing holding, create new one
+            create TokenHolding with
+              issuer = issuer
+              owner = newOwner
+              tokenName = tokenName
+              amount = transferAmount
+          Some existingId -> do
+            -- Merge with existing holding
+            existing <- fetch existingId
+            archive existingId
+            create existing with amount = existing.amount + transferAmount
 
-        -- Create remaining holding for sender if they had remaining balance
+        -- Check if sender already has a holding (shouldn't happen normally, but handle it)
         if senderRemainingAmount == 0.0
         then return (newHolding, None)  -- Full transfer, no remaining balance
         else do
-          -- Partial transfer, create remaining holding for sender
-          remainingHolding <- create TokenHolding with
-            issuer = issuer
-            owner = currentOwner
-            tokenName = tokenName
-            amount = senderRemainingAmount
+          -- Partial transfer, check if sender has existing holding to merge with
+          existingSenderHolding <- lookupByKey @TokenHolding (issuer, currentOwner, tokenName)
+          remainingHolding <- case existingSenderHolding of
+            None ->
+              create TokenHolding with
+                issuer = issuer
+                owner = currentOwner
+                tokenName = tokenName
+                amount = senderRemainingAmount
+            Some existingId -> do
+              existing <- fetch existingId
+              archive existingId
+              create existing with amount = existing.amount + senderRemainingAmount
           return (newHolding, Some remainingHolding)
 
     choice RejectTransfer : ContractId TokenHolding
       controller newOwner
       do
         -- Return all tokens (transfer amount + remaining) back to sender
-        create TokenHolding with
-          issuer = issuer
-          owner = currentOwner
-          tokenName = tokenName
-          amount = transferAmount + senderRemainingAmount
+        let totalReturn = transferAmount + senderRemainingAmount
+        -- Check if sender already has a holding for this token (merge if exists)
+        existingSenderHolding <- lookupByKey @TokenHolding (issuer, currentOwner, tokenName)
+        case existingSenderHolding of
+          None ->
+            create TokenHolding with
+              issuer = issuer
+              owner = currentOwner
+              tokenName = tokenName
+              amount = totalReturn
+          Some existingId -> do
+            existing <- fetch existingId
+            archive existingId
+            create existing with amount = existing.amount + totalReturn
 
 -- Mint request template for controlled minting
 template MintRequest
