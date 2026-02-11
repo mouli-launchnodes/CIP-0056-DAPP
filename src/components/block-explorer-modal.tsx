@@ -253,14 +253,14 @@ export function BlockExplorerModal({ isOpen, onClose, transactionHash, transacti
             </>
           )}
 
-          {/* Canton Network Info */}
+          {/* Calastone Network Info */}
           <div className="border-t border-border pt-6">
             <h3 className="text-lg font-semibold mb-4">Network Information</h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <label className="text-sm font-medium text-muted-foreground">Network</label>
                 <div className="p-3 bg-muted rounded-lg">
-                  <span className="font-medium">Canton Network</span>
+                  <span className="font-medium">Calastone Fund Network</span>
                 </div>
               </div>
 
@@ -278,7 +278,7 @@ export function BlockExplorerModal({ isOpen, onClose, transactionHash, transacti
             <div className="flex items-start gap-2">
               <ExternalLink className="h-4 w-4 text-blue-600 mt-0.5 flex-shrink-0" />
               <div className="text-sm text-blue-800 dark:text-blue-200">
-                <strong>Canton Network Explorer:</strong> This transaction is recorded on the Canton Network using DAML smart contracts. 
+                <strong>Calastone Network Explorer:</strong> This transaction is recorded on the Calastone Fund Network using DAML smart contracts.
                 All operations are atomic and immutable, ensuring enterprise-grade security and compliance.
               </div>
             </div>

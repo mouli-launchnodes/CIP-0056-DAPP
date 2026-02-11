@@ -1,3 +1,3 @@
 import * as CIP0056Token from './CIP0056Token';
 export { CIP0056Token } ;
-export declare const packageId = '57a1a4e4e80c9b17935e018f09c875201226ed474d3e9abe76c27d0184db4356';
+export declare const packageId = 'f6d47f278fd0607b820da0c45858fac1ffd54ca8db0d5e93ae98d39c4fbc66d2';

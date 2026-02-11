@@ -39,9 +39,9 @@ export async function POST(request: NextRequest) {
       )
     }
     
-    // Get party ID from session (set during onboarding)
+    // Get party ID from session (set during onboarding) or from request body as fallback
     const userEmail = sessionUser.email
-    const sessionPartyId = sessionUser.partyId
+    const sessionPartyId = sessionUser.partyId || body.partyId
     
     if (!userEmail) {
       return NextResponse.json(
@@ -57,17 +57,39 @@ export async function POST(request: NextRequest) {
       )
     }
     
+    const auth0UserId = sessionUser.sub
     console.log(`Creating token for authenticated user: ${userEmail} (Party: ${sessionPartyId})`)
-    
+
     // Validate user session and party ID
     console.log(`Validating session for user: ${userEmail} (Party: ${sessionPartyId})`)
-    const sessionValidation = await validateUserSession(sessionPartyId, userEmail)
-    
+    const sessionValidation = await validateUserSession(sessionPartyId, userEmail, auth0UserId)
+
+    if (sessionValidation.needsReOnboarding && sessionValidation.currentPartyId) {
+      // Party was re-allocated after sandbox restart — use the new party
+      console.log(`Party re-allocated: ${sessionPartyId} -> ${sessionValidation.currentPartyId}`)
+      const newPartyId = sessionValidation.currentPartyId
+
+      // Update cookie with new party ID
+      const updatedSession = { ...sessionUser, partyId: newPartyId }
+      const response = NextResponse.json({
+        error: 'Your party was re-allocated after a ledger restart. Please refresh the page and try again.',
+        action: 'refresh_and_retry',
+        newPartyId: newPartyId
+      }, { status: 409 })
+      response.cookies.set('auth0_user', JSON.stringify(updatedSession), {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'lax',
+        maxAge: 60 * 60 * 24 * 7
+      })
+      return response
+    }
+
     if (!sessionValidation.isValid) {
       const errorResponse = createSessionValidationResponse(sessionValidation)
       return NextResponse.json(errorResponse, { status: 401 })
     }
-    
+
     console.log('Session validation passed, proceeding with token creation')
     
     // Create token using DAML ledger with real user as issuer
@@ -119,22 +141,29 @@ export async function POST(request: NextRequest) {
 export async function GET(request: NextRequest) {
   try {
     console.log('GET /api/tokens - Fetching all tokens from DAML ledger')
-    
+
+    // Get party ID from query params (client sends from localStorage) or session cookie
+    const { searchParams } = new URL(request.url)
+    const queryPartyId = searchParams.get('partyId') || undefined
+
     // Get authenticated user from session to use their party ID
     const cookieStore = await cookies()
     const userCookie = cookieStore.get('auth0_user')
-    
+
     let userPartyId: string | undefined
-    
+
     if (userCookie) {
       try {
         const sessionUser = JSON.parse(userCookie.value)
         userPartyId = sessionUser.partyId
-        console.log(`Fetching tokens for authenticated user party: ${userPartyId}`)
       } catch (error) {
         console.log('Could not parse user session, fetching all tokens')
       }
     }
+
+    // Prefer query param, then cookie
+    userPartyId = queryPartyId || userPartyId
+    console.log(`Fetching tokens for party: ${userPartyId || '(all parties)'}`)
     
     // Try multiple approaches to get tokens
     let damlTokens: any[] = []

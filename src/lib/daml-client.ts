@@ -47,24 +47,24 @@ export interface MintRequest {
   mintAmount: string
 }
 
-// DAML template IDs - Updated with merge-on-accept/reject to handle duplicate keys
-// New version (57a1a4e4) merges holdings on accept/reject; old version (f052740a) had duplicate key issue
+// DAML template IDs - Updated for SDK 2.10.3 with LF 1.15
+// New version (f6d47f27) built with SDK 2.10.3; previous version (57a1a4e4) built with SDK 2.8.0
 export const TEMPLATE_IDS = {
   // New template IDs (used for creating new contracts)
+  TokenMetadata: 'f6d47f278fd0607b820da0c45858fac1ffd54ca8db0d5e93ae98d39c4fbc66d2:CIP0056Token:TokenMetadata',
+  TokenHolding: 'f6d47f278fd0607b820da0c45858fac1ffd54ca8db0d5e93ae98d39c4fbc66d2:CIP0056Token:TokenHolding',
+  TransferProposal: 'f6d47f278fd0607b820da0c45858fac1ffd54ca8db0d5e93ae98d39c4fbc66d2:CIP0056Token:TransferProposal',
+  PartyRegistration: 'f6d47f278fd0607b820da0c45858fac1ffd54ca8db0d5e93ae98d39c4fbc66d2:CIP0056Token:PartyRegistration',
+  MintRequest: 'f6d47f278fd0607b820da0c45858fac1ffd54ca8db0d5e93ae98d39c4fbc66d2:CIP0056Token:MintRequest'
+}
+
+// Legacy template IDs for backward compatibility (query only)
+export const LEGACY_TEMPLATE_IDS = {
   TokenMetadata: '57a1a4e4e80c9b17935e018f09c875201226ed474d3e9abe76c27d0184db4356:CIP0056Token:TokenMetadata',
   TokenHolding: '57a1a4e4e80c9b17935e018f09c875201226ed474d3e9abe76c27d0184db4356:CIP0056Token:TokenHolding',
   TransferProposal: '57a1a4e4e80c9b17935e018f09c875201226ed474d3e9abe76c27d0184db4356:CIP0056Token:TransferProposal',
   PartyRegistration: '57a1a4e4e80c9b17935e018f09c875201226ed474d3e9abe76c27d0184db4356:CIP0056Token:PartyRegistration',
   MintRequest: '57a1a4e4e80c9b17935e018f09c875201226ed474d3e9abe76c27d0184db4356:CIP0056Token:MintRequest'
-}
-
-// Legacy template IDs for backward compatibility (query only)
-export const LEGACY_TEMPLATE_IDS = {
-  TokenMetadata: 'f052740a181af047e442276563a56be16cd8d58f9aba61d0d182a3b2a060c329:CIP0056Token:TokenMetadata',
-  TokenHolding: 'f052740a181af047e442276563a56be16cd8d58f9aba61d0d182a3b2a060c329:CIP0056Token:TokenHolding',
-  TransferProposal: 'f052740a181af047e442276563a56be16cd8d58f9aba61d0d182a3b2a060c329:CIP0056Token:TransferProposal',
-  PartyRegistration: 'f052740a181af047e442276563a56be16cd8d58f9aba61d0d182a3b2a060c329:CIP0056Token:PartyRegistration',
-  MintRequest: 'f052740a181af047e442276563a56be16cd8d58f9aba61d0d182a3b2a060c329:CIP0056Token:MintRequest'
 }
 
 // Removed fallback storage - application now requires DAML ledger to be available
@@ -353,14 +353,29 @@ class DamlLedgerClient {
         templateIds: [TEMPLATE_IDS.TokenMetadata, LEGACY_TEMPLATE_IDS.TokenMetadata]
       }
 
-      // If no specific party is provided, try to get tokens from all known parties
+      // If no specific party is provided, dynamically fetch all parties from the ledger
       if (!party) {
         const allTokens: Array<{ contractId: string; metadata: TokenMetadata }> = []
-        const knownParties = [
-          'Alice::12201e7594ad0ad603e03946cc159bf41e668168e02b7647dc263229bc55c2f0e9d7',
-          'sandbox::12201e7594ad0ad603e03946cc159bf41e668168e02b7647dc263229bc55c2f0e9d7'
-        ]
-        
+
+        // Get actual parties from the ledger instead of using hardcoded values
+        let knownParties: string[] = []
+        try {
+          const partiesResponse = await fetch(`${this.httpUrl}/v1/parties`, {
+            method: 'GET',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${this.createJWT('admin')}`
+            }
+          })
+          if (partiesResponse.ok) {
+            const partiesResult = await partiesResponse.json()
+            knownParties = (partiesResult.result || []).map((p: any) => p.identifier)
+            console.log(`Found ${knownParties.length} parties on ledger for token query`)
+          }
+        } catch (error) {
+          console.log('Failed to fetch parties for token query:', error)
+        }
+
         // Query each party's tokens and combine results
         for (const queryParty of knownParties) {
           try {
@@ -384,12 +399,12 @@ class DamlLedgerClient {
             console.log(`Could not query tokens for party ${queryParty}:`, error)
           }
         }
-        
+
         // Remove duplicates based on contractId
-        const uniqueTokens = allTokens.filter((token, index, self) => 
+        const uniqueTokens = allTokens.filter((token, index, self) =>
           index === self.findIndex(t => t.contractId === token.contractId)
         )
-        
+
         console.log(`Found ${uniqueTokens.length} unique tokens`)
         return uniqueTokens
       }
@@ -427,24 +442,45 @@ class DamlLedgerClient {
     if (!this.isAvailable) {
       return false
     }
-    
+
     try {
-      // Try to make a simple query to test connectivity
-      // Use a valid template ID to avoid the "requires at least one item" error
-      const response = await fetch(`${this.httpUrl}/v1/query`, {
-        method: 'POST',
+      // Use /v1/parties with admin JWT to check connectivity
+      // This doesn't require a specific party to exist on the ledger
+      const response = await fetch(`${this.httpUrl}/v1/parties`, {
+        method: 'GET',
         headers: {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${this.createJWT('admin')}`
-        },
-        body: JSON.stringify({
-          templateIds: [TEMPLATE_IDS.TokenMetadata]
-        })
+        }
       })
-      
+
       return response.ok
     } catch (error) {
       console.log('DAML ledger not available:', error)
+      return false
+    }
+  }
+
+  // Check if a party exists on the ledger (known to the participant)
+  async isPartyKnown(partyId: string): Promise<boolean> {
+    try {
+      const response = await fetch(`${this.httpUrl}/v1/parties`, {
+        method: 'GET',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${this.createJWT('admin')}`
+        }
+      })
+
+      if (!response.ok) {
+        return false
+      }
+
+      const result = await response.json()
+      const parties: Array<{ identifier: string }> = result.result || []
+      return parties.some(p => p.identifier === partyId)
+    } catch (error) {
+      console.log('Failed to check party existence:', error)
       return false
     }
   }

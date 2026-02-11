@@ -44,14 +44,14 @@ export function CantonAuthStatus() {
     try {
       const token = await cantonAuth.getAdminToken()
       if (token) {
-        toast.success('Canton Network token refreshed successfully')
+        toast.success('Calastone Network token refreshed successfully')
         checkAuthStatus()
       } else {
-        toast.error('Failed to refresh Canton Network token')
+        toast.error('Failed to refresh Calastone Network token')
       }
     } catch (error) {
       console.error('Error refreshing token:', error)
-      toast.error('Failed to refresh Canton Network token')
+      toast.error('Failed to refresh Calastone Network token')
     } finally {
       setIsRefreshing(false)
     }
@@ -118,7 +118,7 @@ export function CantonAuthStatus() {
     <div className="flex items-center gap-3 p-3 bg-muted/50 rounded-lg border">
       <div className="flex items-center gap-2">
         <Shield className="h-4 w-4 text-muted-foreground" />
-        <span className="text-sm font-medium text-muted-foreground">Canton Network:</span>
+        <span className="text-sm font-medium text-muted-foreground">Calastone Network:</span>
       </div>
       
       <div className="flex items-center gap-2">
@@ -138,7 +138,7 @@ export function CantonAuthStatus() {
         onClick={handleRefreshToken}
         disabled={isRefreshing}
         className="btn btn-sm btn-outline p-1"
-        title="Refresh Canton Network token"
+        title="Refresh Calastone Network token"
       >
         <RefreshCw className={`h-3 w-3 ${isRefreshing ? 'animate-spin' : ''}`} />
       </button>

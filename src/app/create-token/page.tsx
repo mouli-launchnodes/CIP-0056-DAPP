@@ -40,26 +40,48 @@ function CreateTokenContent() {
 
   const onSubmit = async (data: TokenCreationFormData) => {
     setIsLoading(true)
-    
+
     try {
+      const partyId = localStorage.getItem('userPartyId')
       const response = await fetch('/api/tokens', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify(data),
+        body: JSON.stringify({ ...data, partyId }),
       })
 
-      if (!response.ok) {
-        throw new Error('Failed to deploy token contract')
+      const result = await response.json()
+
+      // Handle party re-allocation after sandbox restart
+      if (response.status === 409 && result.newPartyId) {
+        localStorage.setItem('userPartyId', result.newPartyId)
+        toast.info('Session updated after ledger restart. Retrying...')
+        // Retry with the new party ID
+        const retryResponse = await fetch('/api/tokens', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ...data, partyId: result.newPartyId }),
+        })
+        const retryResult = await retryResponse.json()
+        if (!retryResponse.ok) {
+          throw new Error(retryResult.error || 'Failed to deploy token contract')
+        }
+        setDeployedContract(retryResult.contract)
+        toast.success('Token contract deployed successfully!')
+        reset()
+        return
       }
 
-      const result = await response.json()
+      if (!response.ok) {
+        throw new Error(result.error || 'Failed to deploy token contract')
+      }
       setDeployedContract(result.contract)
       toast.success('Token contract deployed successfully!')
       reset()
     } catch (error) {
-      toast.error('Failed to deploy token contract. Please try again.')
+      const message = error instanceof Error ? error.message : 'Failed to deploy token contract. Please try again.'
+      toast.error(message)
       console.error('Token creation error:', error)
     } finally {
       setIsLoading(false)
@@ -72,77 +94,93 @@ function CreateTokenContent() {
   }
 
   return (
-    <div className="page-container">
+    <div className="space-y-8">
       {/* Professional Page Header */}
-      <div className="page-header">
-        <h1 className="page-title">Tokenise Fund Contract</h1>
-        <p className="page-description">
-          Deploy a new CIP0056-compliant token contract on Canton Network with enterprise-grade security and compliance features
+      <div className="space-y-2">
+        <h1 className="text-4xl font-bold tracking-tight text-foreground sm:text-5xl bg-clip-text text-transparent bg-gradient-to-r from-teal-400 to-blue-600 dark:from-teal-400 dark:to-blue-400">
+          Tokenise Fund Contract
+        </h1>
+        <p className="text-lg text-muted-foreground max-w-2xl leading-relaxed">
+          Deploy a new CIP0056-compliant token contract on the Calastone Fund Network with enterprise-grade security and compliance features.
         </p>
       </div>
 
       {/* Enhanced Form Card */}
-      <div className="enhanced-form-card animate-fade-in-up">
-        <div className="card-header">
-          <h2 className="card-title">Token Configuration</h2>
-          <p className="card-description">
-            Configure your token parameters and deploy the smart contract to the Canton Network
+      <div className="glass-card rounded-[2rem] p-8 sm:p-10 border border-white/20 shadow-xl relative overflow-hidden">
+        {/* Decorative background blob */}
+        <div className="absolute -top-24 -right-24 w-64 h-64 bg-teal-500/10 rounded-full blur-3xl pointer-events-none" />
+
+        <div className="relative mb-8">
+          <h2 className="text-2xl font-semibold mb-2 flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-sky-50 dark:bg-sky-900/20 flex items-center justify-center text-sky-600 dark:text-sky-400">
+              <Coins className="w-5 h-5" />
+            </div>
+            Token Configuration
+          </h2>
+          <p className="text-muted-foreground ml-13">
+            Configure your token parameters and deploy the smart contract.
           </p>
         </div>
-        <div className="card-content">
+
+        <div className="relative">
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-8">
             {/* Basic Information Section */}
-            <div className="form-section">
-              <h3 className="form-section-title">Basic Information</h3>
-              <div className="form-grid">
-                <div className="form-group">
-                  <label htmlFor="tokenName" className="form-label required">Token Name</label>
-                  <input
-                    id="tokenName"
-                    placeholder="e.g., MyToken"
-                    {...register('tokenName')}
-                    disabled={isLoading}
-                    className="form-input"
-                  />
+            <div className="space-y-6">
+              <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider pl-1 border-l-2 border-indigo-500 pl-3">Basic Information</h3>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div className="space-y-2 group">
+                  <label htmlFor="tokenName" className="text-sm font-medium text-foreground ml-1 group-focus-within:text-indigo-600 transition-colors">Token Name</label>
+                  <div className="relative">
+                    <input
+                      id="tokenName"
+                      placeholder="e.g., Green Energy Fund"
+                      {...register('tokenName')}
+                      disabled={isLoading}
+                      className="w-full h-12 rounded-xl bg-secondary/50 border border-transparent focus:border-indigo-500/30 focus:bg-white dark:focus:bg-slate-900 focus:ring-4 focus:ring-indigo-500/10 transition-all outline-none px-4 text-sm placeholder:text-muted-foreground/50 hover:bg-secondary/80"
+                    />
+                  </div>
                   {errors.tokenName && (
-                    <div className="form-error">
+                    <div className="flex items-center gap-2 text-destructive text-xs pl-1">
                       <AlertTriangle className="h-3 w-3" />
                       {errors.tokenName.message}
                     </div>
                   )}
-                  <p className="form-help">Choose a unique name for your token contract</p>
                 </div>
 
-                <div className="form-group">
-                  <label htmlFor="currency" className="form-label required">Currency</label>
-                  <select 
-                    id="currency"
-                    {...register('currency')}
-                    disabled={isLoading}
-                    className="form-select"
-                  >
-                    <option value="">Select currency</option>
-                    <option value="USD">USD - US Dollar</option>
-                    <option value="EUR">EUR - Euro</option>
-                    <option value="GBP">GBP - British Pound</option>
-                  </select>
+                <div className="space-y-2 group">
+                  <label htmlFor="currency" className="text-sm font-medium text-foreground ml-1 group-focus-within:text-indigo-600 transition-colors">Currency</label>
+                  <div className="relative">
+                    <select
+                      id="currency"
+                      {...register('currency')}
+                      disabled={isLoading}
+                      className="w-full h-12 rounded-xl bg-secondary/50 border border-transparent focus:border-indigo-500/30 focus:bg-white dark:focus:bg-slate-900 focus:ring-4 focus:ring-indigo-500/10 transition-all outline-none px-4 text-sm cursor-pointer hover:bg-secondary/80 appearance-none"
+                    >
+                      <option value="">Select currency</option>
+                      <option value="USD">USD - US Dollar</option>
+                      <option value="EUR">EUR - Euro</option>
+                      <option value="GBP">GBP - British Pound</option>
+                    </select>
+                    <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-muted-foreground">
+                      <svg width="10" height="6" viewBox="0 0 10 6" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M1 1L5 5L9 1" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                    </div>
+                  </div>
                   {errors.currency && (
-                    <div className="form-error">
+                    <div className="flex items-center gap-2 text-destructive text-xs pl-1">
                       <AlertTriangle className="h-3 w-3" />
                       {errors.currency.message}
                     </div>
                   )}
-                  <p className="form-help">Base currency for token valuation</p>
                 </div>
               </div>
             </div>
 
             {/* Precision Settings Section */}
-            <div className="form-section">
-              <h3 className="form-section-title">Precision Settings</h3>
-              <div className="form-grid">
-                <div className="form-group">
-                  <label htmlFor="quantityPrecision" className="form-label">Quantity Precision (Decimals)</label>
+            <div className="space-y-6">
+              <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider pl-1 border-l-2 border-indigo-500 pl-3">Precision Settings</h3>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div className="space-y-2 group">
+                  <label htmlFor="quantityPrecision" className="text-sm font-medium text-foreground ml-1 group-focus-within:text-indigo-600 transition-colors">Quantity Precision</label>
                   <input
                     id="quantityPrecision"
                     type="number"
@@ -150,19 +188,19 @@ function CreateTokenContent() {
                     max="18"
                     {...register('quantityPrecision', { valueAsNumber: true })}
                     disabled={isLoading}
-                    className="form-input"
+                    className="w-full h-12 rounded-xl bg-secondary/50 border border-transparent focus:border-indigo-500/30 focus:bg-white dark:focus:bg-slate-900 focus:ring-4 focus:ring-indigo-500/10 transition-all outline-none px-4 text-sm hover:bg-secondary/80"
                   />
                   {errors.quantityPrecision && (
-                    <div className="form-error">
+                    <div className="flex items-center gap-2 text-destructive text-xs pl-1">
                       <AlertTriangle className="h-3 w-3" />
                       {errors.quantityPrecision.message}
                     </div>
                   )}
-                  <p className="form-help">Number of decimal places for token quantities (0-18)</p>
+                  <p className="text-xs text-muted-foreground pl-1">Decimals for quantities (0-18)</p>
                 </div>
 
-                <div className="form-group">
-                  <label htmlFor="pricePrecision" className="form-label">Price Precision (Decimals)</label>
+                <div className="space-y-2 group">
+                  <label htmlFor="pricePrecision" className="text-sm font-medium text-foreground ml-1 group-focus-within:text-indigo-600 transition-colors">Price Precision</label>
                   <input
                     id="pricePrecision"
                     type="number"
@@ -170,54 +208,45 @@ function CreateTokenContent() {
                     max="18"
                     {...register('pricePrecision', { valueAsNumber: true })}
                     disabled={isLoading}
-                    className="form-input"
+                    className="w-full h-12 rounded-xl bg-secondary/50 border border-transparent focus:border-indigo-500/30 focus:bg-white dark:focus:bg-slate-900 focus:ring-4 focus:ring-indigo-500/10 transition-all outline-none px-4 text-sm hover:bg-secondary/80"
                   />
                   {errors.pricePrecision && (
-                    <div className="form-error">
+                    <div className="flex items-center gap-2 text-destructive text-xs pl-1">
                       <AlertTriangle className="h-3 w-3" />
                       {errors.pricePrecision.message}
                     </div>
                   )}
-                  <p className="form-help">Number of decimal places for token pricing (0-18)</p>
+                  <p className="text-xs text-muted-foreground pl-1">Decimals for pricing (0-18)</p>
                 </div>
               </div>
             </div>
 
-            {/* Contract Information Display */}
-            <div className="card">
-              <div className="card-header">
-                <h4 className="card-title">Contract Information</h4>
-              </div>
-              <div className="card-content">
-                <div className="grid-responsive cols-2">
-                  <div className="flex justify-between items-center py-2">
-                    <span className="font-medium text-muted-foreground">Contract Owner:</span>
-                    <span className="font-semibold">System Generated</span>
-                  </div>
-                  <div className="flex justify-between items-center py-2">
-                    <span className="font-medium text-muted-foreground">Contract Address:</span>
-                    <span className="font-semibold">Generated after deployment</span>
-                  </div>
-                  <div className="flex justify-between items-center py-2">
-                    <span className="font-medium text-muted-foreground">Standard:</span>
-                    <span className="font-semibold">CIP0056 Token Standard</span>
-                  </div>
-                  <div className="flex justify-between items-center py-2">
-                    <span className="font-medium text-muted-foreground">Network:</span>
-                    <span className="font-semibold">Canton Testnet</span>
-                  </div>
+            {/* Contract Info Preview */}
+            <div className="rounded-2xl bg-secondary/30 border border-secondary p-5">
+              <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-4">Contract Preview</h4>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+                <div className="flex justify-between items-center py-1">
+                  <span className="text-muted-foreground">Standard</span>
+                  <span className="font-semibold bg-white dark:bg-black/20 px-2 py-0.5 rounded text-xs border border-black/5 dark:border-white/5">CIP0056</span>
+                </div>
+                <div className="flex justify-between items-center py-1">
+                  <span className="text-muted-foreground">Network</span>
+                  <span className="font-semibold flex items-center gap-1.5"><span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>Calastone</span>
                 </div>
               </div>
             </div>
 
             {/* Submit Button */}
-            <button 
-              type="submit" 
-              className={`btn btn-primary btn-lg w-full ${isLoading ? 'btn-loading' : ''}`}
+            <button
+              type="submit"
+              className={`btn-primary-gradient w-full h-14 text-lg font-semibold shadow-xl shadow-indigo-500/20 hover:shadow-indigo-500/30 ${isLoading ? 'opacity-80 cursor-not-allowed' : ''}`}
               disabled={isLoading}
             >
               {isLoading ? (
-                'Deploying Contract...'
+                <>
+                  <Loader2 className="w-5 h-5 animate-spin" />
+                  Deploying Contract...
+                </>
               ) : (
                 <>
                   <Plus className="h-5 w-5" />
@@ -230,71 +259,78 @@ function CreateTokenContent() {
       </div>
       {/* Success Result Card */}
       {deployedContract && (
-        <div className="card animate-slide-in-right mt-8" style={{ background: 'var(--success-light)', borderColor: 'var(--success-border)' }}>
-          <div className="card-header" style={{ background: 'var(--success)', color: 'white' }}>
-            <h3 className="card-title flex items-center text-white">
-              <CheckCircle className="mr-3 h-6 w-6" />
-              Contract Deployed Successfully!
-            </h3>
-            <p className="card-description text-white/90">
-              Your token contract has been deployed to the Canton Network
-            </p>
-          </div>
-          <div className="card-content space-y-6">
-            <div className="space-y-4">
+        <div className="glass-card rounded-[2rem] border border-emerald-500/30 shadow-2xl shadow-emerald-500/10 mt-8 relative overflow-hidden animate-in fade-in slide-in-from-bottom-8 duration-700">
+          <div className="absolute inset-0 bg-gradient-to-br from-emerald-500/5 to-teal-500/5 pointer-events-none" />
+
+          <div className="p-8 sm:p-10 relative">
+            <div className="flex items-center gap-4 mb-6">
+              <div className="w-12 h-12 rounded-full bg-emerald-100 dark:bg-emerald-900/30 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shadow-sm">
+                <CheckCircle className="h-6 w-6" />
+              </div>
               <div>
-                <label className="form-label text-success">Contract ID:</label>
-                <div className="flex items-center space-x-3 p-4 bg-white border border-success-border rounded-lg mt-2">
-                  <code className="text-sm font-mono text-success flex-1 break-all">
-                    {deployedContract.contractId}
-                  </code>
-                  <button
-                    type="button"
-                    onClick={() => copyToClipboard(deployedContract.contractId)}
-                    className="btn btn-sm btn-outline border-success text-success hover:bg-success hover:text-white"
-                  >
-                    <Copy className="h-4 w-4" />
-                  </button>
+                <h3 className="text-2xl font-bold text-foreground">Contract Deployed!</h3>
+                <p className="text-muted-foreground">Your token is live on Calastone Network</p>
+              </div>
+            </div>
+
+            <div className="space-y-6">
+              <div className="bg-white/50 dark:bg-black/20 rounded-xl border border-black/5 dark:border-white/5 p-6 space-y-4 backdrop-blur-sm">
+                <div className="space-y-2">
+                  <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Contract ID</label>
+                  <div className="flex items-center gap-3">
+                    <code className="text-sm font-mono text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/10 px-3 py-1.5 rounded-lg border border-emerald-100 dark:border-emerald-900/20 flex-1 break-all transition-colors hover:bg-emerald-100/50">
+                      {deployedContract.contractId}
+                    </code>
+                    <button
+                      type="button"
+                      onClick={() => copyToClipboard(deployedContract.contractId)}
+                      className="p-2 rounded-lg hover:bg-black/5 dark:hover:bg-white/5 text-muted-foreground hover:text-foreground transition-colors"
+                      title="Copy Contract ID"
+                    >
+                      <Copy className="h-4 w-4" />
+                    </button>
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Contract Address</label>
+                  <div className="flex items-center gap-3">
+                    <code className="text-sm font-mono text-muted-foreground bg-secondary/50 px-3 py-1.5 rounded-lg border border-border flex-1 break-all">
+                      {deployedContract.contractAddress}
+                    </code>
+                    <button
+                      type="button"
+                      onClick={() => copyToClipboard(deployedContract.contractAddress)}
+                      className="p-2 rounded-lg hover:bg-black/5 dark:hover:bg-white/5 text-muted-foreground hover:text-foreground transition-colors"
+                      title="Copy Address"
+                    >
+                      <Copy className="h-4 w-4" />
+                    </button>
+                  </div>
                 </div>
               </div>
 
-              <div>
-                <label className="form-label text-success">Contract Address:</label>
-                <div className="flex items-center space-x-3 p-4 bg-white border border-success-border rounded-lg mt-2">
-                  <code className="text-sm font-mono text-success flex-1 break-all">
-                    {deployedContract.contractAddress}
-                  </code>
-                  <button
-                    type="button"
-                    onClick={() => copyToClipboard(deployedContract.contractAddress)}
-                    className="btn btn-sm btn-outline border-success text-success hover:bg-success hover:text-white"
-                  >
-                    <Copy className="h-4 w-4" />
-                  </button>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="p-4 rounded-xl bg-secondary/30 border border-secondary/50">
+                  <label className="text-xs text-muted-foreground font-medium">Token Name</label>
+                  <p className="text-lg font-semibold text-foreground mt-0.5">{deployedContract.tokenName}</p>
                 </div>
-              </div>
-
-              <div className="grid-responsive cols-2">
-                <div className="p-4 bg-white border border-success-border rounded-lg">
-                  <label className="form-label text-success">Token Name:</label>
-                  <p className="text-lg font-semibold text-success mt-1">{deployedContract.tokenName}</p>
-                </div>
-                <div className="p-4 bg-white border border-success-border rounded-lg">
-                  <label className="form-label text-success">Currency:</label>
-                  <p className="text-lg font-semibold text-success mt-1">{deployedContract.currency}</p>
+                <div className="p-4 rounded-xl bg-secondary/30 border border-secondary/50">
+                  <label className="text-xs text-muted-foreground font-medium">Currency</label>
+                  <p className="text-lg font-semibold text-foreground mt-0.5">{deployedContract.currency}</p>
                 </div>
               </div>
             </div>
 
-            <div className="flex gap-4">
+            <div className="flex flex-col sm:flex-row gap-4 mt-8">
               <Link href="/mint" className="flex-1">
-                <button className="btn btn-accent w-full">
+                <button className="w-full h-12 rounded-xl font-medium bg-emerald-600 hover:bg-emerald-700 text-white shadow-lg shadow-emerald-500/20 hover:shadow-emerald-500/30 transition-all active:scale-95 flex items-center justify-center gap-2">
                   <Coins className="h-4 w-4" />
                   Mint Tokens
                 </button>
               </Link>
               <Link href="/dashboard" className="flex-1">
-                <button className="btn btn-secondary w-full">
+                <button className="w-full h-12 rounded-xl font-medium bg-white dark:bg-slate-800 border border-border hover:bg-secondary text-foreground transition-all active:scale-95 flex items-center justify-center gap-2">
                   <ArrowLeft className="h-4 w-4" />
                   Back to Dashboard
                 </button>

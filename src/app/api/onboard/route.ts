@@ -104,15 +104,8 @@ export async function POST(request: NextRequest) {
         isNewParty: partyResult.isNewParty
       }
 
-      cookieStore.set('auth0_user', JSON.stringify(updatedSession), {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
-        sameSite: 'lax',
-        maxAge: 60 * 60 * 24 * 7 // 7 days
-      })
-
       // Step 7: Return Party ID - ready for token operations
-      return NextResponse.json({
+      const response = NextResponse.json({
         success: true,
         partyId: partyResult.partyId,
         message: partyResult.isNewParty
@@ -133,6 +126,17 @@ export async function POST(request: NextRequest) {
           isNewParty: partyResult.isNewParty
         }
       })
+
+      // Set updated session cookie on the response object directly
+      // (using cookieStore.set() doesn't reliably attach to NextResponse.json())
+      response.cookies.set('auth0_user', JSON.stringify(updatedSession), {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'lax',
+        maxAge: 60 * 60 * 24 * 7 // 7 days
+      })
+
+      return response
 
     } catch (cantonError) {
       console.error('Canton party allocation error:', cantonError)

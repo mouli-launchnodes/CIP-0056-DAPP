@@ -123,188 +123,203 @@ function OnboardingContent() {
   }
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen w-full relative overflow-hidden bg-background selection:bg-indigo-500/20">
+      {/* Rich animated background */}
+      <div className="fixed inset-0 -z-10">
+        <div className="absolute top-[-10%] left-[-10%] w-[50%] h-[50%] rounded-full bg-teal-500/10 blur-[120px] animate-pulse-subtle" />
+        <div className="absolute bottom-[-10%] right-[-10%] w-[50%] h-[50%] rounded-full bg-blue-500/10 blur-[120px] animate-pulse-subtle" style={{ animationDelay: '1.5s' }} />
+        <div className="absolute top-[20%] right-[20%] w-[30%] h-[30%] rounded-full bg-cyan-500/5 blur-[80px] animate-float" />
+      </div>
+
       {/* Header with theme toggle */}
-      <div className="absolute right-4 top-4">
+      <div className="absolute right-6 top-6 z-50">
         <ThemeToggle />
       </div>
 
-      <div className="container mx-auto px-4 py-16">
-        {/* Header */}
-        <div className="mb-16 text-center">
-          <div className="mb-6 flex items-center justify-center space-x-4">
-            <div className="flex h-16 w-16 items-center justify-center rounded-xl bg-primary text-primary-foreground">
-              <Zap className="h-8 w-8" />
-            </div>
-            <div>
-              <h1 className="text-4xl font-bold">Canton Network</h1>
-              <p className="text-xl text-muted-foreground">Tokenization Platform</p>
+      <div className="container mx-auto px-4 py-16 lg:py-24 relative z-10">
+        {/* Hero Section */}
+        <div className="mb-20 text-center space-y-8 animate-in fade-in slide-in-from-bottom-8 duration-700">
+          <div className="inline-flex items-center justify-center p-1 rounded-2xl bg-gradient-to-tr from-teal-500/20 to-blue-500/20 backdrop-blur-sm border border-teal-500/10 mb-4">
+            <div className="px-4 py-1.5 rounded-xl bg-background/50 text-sm font-semibold text-teal-600 dark:text-teal-400">
+              Enterprise Fund Tokenization
             </div>
           </div>
-          <p className="mx-auto max-w-2xl text-lg text-muted-foreground">
-            Enterprise-grade tokenization on Canton Network with Auth0 security. Create, mint, transfer, and manage digital assets with institutional-level compliance.
-          </p>
-        </div>
 
-        {/* Features Overview */}
-        <div className="mb-16 grid gap-6 sm:gap-8 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
-          <div className="landing-feature-card">
-            <div className="landing-feature-icon bg-blue-100 dark:bg-blue-900">
-              <Shield className="h-8 w-8 text-blue-600 dark:text-blue-400" />
-            </div>
-            <h3 className="mb-3 text-xl font-semibold">Secure Authentication</h3>
-            <p className="text-muted-foreground">Enterprise-grade security with Auth0 authentication and multi-factor protection</p>
+          <div className="relative">
+            <h1 className="text-5xl md:text-7xl font-bold tracking-tight mb-6">
+              <span className="bg-clip-text text-transparent bg-gradient-to-r from-foreground to-foreground/70">Calastone</span>
+              <br />
+              <span className="bg-clip-text text-transparent bg-gradient-to-r from-teal-400 via-cyan-500 to-blue-600 animate-shimmer bg-[length:200%_auto]">
+                Fund Network
+              </span>
+            </h1>
+            <p className="mx-auto max-w-2xl text-xl text-muted-foreground leading-relaxed">
+              Create, mint, transfer, and manage digital fund assets with institutional-level compliance and privacy-preserving blockchain technology.
+            </p>
           </div>
-          
-          <div className="landing-feature-card">
-            <div className="landing-feature-icon bg-green-100 dark:bg-green-900">
-              <Zap className="h-8 w-8 text-green-600 dark:text-green-400" />
+
+          <div className="flex flex-wrap justify-center gap-4 pt-4">
+            <div className="flex items-center gap-2 text-sm font-medium text-muted-foreground bg-secondary/50 px-4 py-2 rounded-full">
+              <Shield className="w-4 h-4 text-emerald-500" />
+              Enterprise Security
             </div>
-            <h3 className="mb-3 text-xl font-semibold">Canton Network</h3>
-            <p className="text-muted-foreground">Built on Canton's privacy-preserving blockchain with institutional compliance</p>
-          </div>
-          
-          <div className="landing-feature-card">
-            <div className="landing-feature-icon bg-purple-100 dark:bg-purple-900">
-              <Users className="h-8 w-8 text-purple-600 dark:text-purple-400" />
+            <div className="flex items-center gap-2 text-sm font-medium text-muted-foreground bg-secondary/50 px-4 py-2 rounded-full">
+              <Zap className="w-4 h-4 text-amber-500" />
+              Instant Settlement
             </div>
-            <h3 className="mb-3 text-xl font-semibold">Multi-Party System</h3>
-            <p className="text-muted-foreground">Seamless token operations between multiple parties and organizations</p>
+            <div className="flex items-center gap-2 text-sm font-medium text-muted-foreground bg-secondary/50 px-4 py-2 rounded-full">
+              <Users className="w-4 h-4 text-blue-500" />
+              Multi-Party
+            </div>
           </div>
         </div>
 
-        {/* Authentication & Onboarding */}
-        <div className="mx-auto max-w-lg">
-          <div className="card enhanced-auth-card">
-            <div className="card-content">
-              {!user ? (
-                <div className="auth-content">
-                  <div className="auth-header">
-                    <h2 className="auth-title">Welcome to Canton Network</h2>
-                    <p className="auth-description">
-                      Sign in with Auth0 to access the enterprise tokenization platform
-                    </p>
+        {/* Auth & Onboarding Card - Central Focus */}
+        <div className="mx-auto max-w-md mb-24 relative z-20 animate-in fade-in zoom-in-95 duration-700 delay-150">
+          {/* Glow effect behind card */}
+          <div className="absolute -inset-1 bg-gradient-to-r from-teal-400 to-blue-600 rounded-[2.5rem] blur opacity-20 dark:opacity-40" />
+
+          <div className="glass-panel p-8 sm:p-10 rounded-[2rem] relative border border-white/20 shadow-2xl">
+            {!user ? (
+              <div className="text-center space-y-8">
+                <div className="space-y-4">
+                  <div className="mx-auto w-16 h-16 rounded-2xl bg-sky-50 dark:bg-sky-900/20 flex items-center justify-center text-sky-600 dark:text-sky-400 mb-6 shadow-iner">
+                    <Shield className="w-8 h-8" />
                   </div>
-                  
-                  <button 
-                    className="btn btn-primary btn-large w-full"
-                    onClick={() => window.location.href = '/auth/login'}
-                  >
-                    <Shield className="mr-2 h-5 w-5" />
-                    Sign In with Auth0
-                  </button>
-                  
-                  <p className="auth-footer">
-                    Secure authentication powered by Auth0 Enterprise
+                  <h2 className="text-2xl font-bold">Welcome Back</h2>
+                  <p className="text-muted-foreground">
+                    Sign in with your enterprise ID to access the dashboard
                   </p>
                 </div>
-              ) : (
-                <div className="onboarding-content">
-                  <div className="auth-header">
-                    <h2 className="auth-title">Complete Canton Setup</h2>
-                    <p className="auth-description">
-                      Welcome {user.name}! Connect to Canton Network to get your Party ID
-                    </p>
-                  </div>
 
-                  <div className="alert-success">
-                    <Shield className="h-5 w-5" />
-                    <div>
-                      <div className="font-medium">Step 1: Auth0 Login Complete</div>
-                      <div className="text-sm">Email: {user.email}</div>
-                    </div>
-                  </div>
+                <button
+                  className="w-full h-14 rounded-xl font-semibold text-white shadow-lg shadow-sky-500/25 hover:shadow-sky-500/40 transition-all active:scale-95 flex items-center justify-center gap-3 bg-[linear-gradient(135deg,#2dd4bf_0%,#3b82f6_100%)] hover:opacity-90"
+                  onClick={() => window.location.href = '/auth/login'}
+                >
+                  <Shield className="w-5 h-5" />
+                  Sign In with Auth0
+                </button>
 
-                  <div className="my-4 rounded-lg border border-blue-200 bg-blue-50 p-4 dark:border-blue-800 dark:bg-blue-950">
-                    <h4 className="mb-2 font-medium text-blue-900 dark:text-blue-100">Canton Party Allocation Flow:</h4>
-                    <ol className="list-inside list-decimal space-y-1 text-sm text-blue-800 dark:text-blue-200">
-                      <li>Get Canton OIDC token (client credentials)</li>
-                      <li>Call Canton Party Allocation with your Auth0 ID</li>
-                      <li>Receive your unique Canton Party ID</li>
-                      <li>Ready for token operations!</li>
-                    </ol>
-                  </div>
-
-                  <form onSubmit={handleOnboarding} className="onboarding-form">
-                    <div className="form-group">
-                      <label htmlFor="email" className="form-label">Email Address</label>
-                      <input
-                        id="email"
-                        type="email"
-                        value={user.email || email}
-                        onChange={(e) => setEmail(e.target.value)}
-                        disabled={!!user.email || isOnboarding}
-                        required
-                        className="form-input"
-                      />
-                      <p className="form-help">
-                        Your Auth0 ID will be used to allocate your Canton Party
-                      </p>
-                    </div>
-
-                    <button
-                      type="submit"
-                      className="btn btn-primary btn-large w-full"
-                      disabled={isOnboarding}
-                    >
-                      {isOnboarding ? (
-                        <>
-                          <Loader2 className="mr-2 h-5 w-5 animate-spin" />
-                          Allocating Canton Party...
-                        </>
+                <p className="text-xs text-muted-foreground/60 font-medium">
+                  Protected by Bank-Grade Security
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-8">
+                <div className="text-center space-y-2">
+                  <div className="mx-auto w-16 h-16 rounded-full bg-gradient-to-tr from-teal-400 to-blue-500 p-[2px] mb-4">
+                    <div className="w-full h-full rounded-full bg-white dark:bg-slate-900 flex items-center justify-center overflow-hidden">
+                      {user.picture ? (
+                        <img src={user.picture} alt={user.name} className="w-full h-full object-cover" />
                       ) : (
-                        <>
-                          Connect to Canton Network
-                          <ArrowRight className="ml-2 h-5 w-5" />
-                        </>
+                        <span className="text-2xl font-bold text-sky-500">{user.name?.[0]}</span>
                       )}
-                    </button>
-                  </form>
+                    </div>
+                  </div>
+                  <h2 className="text-2xl font-bold">Complete Setup</h2>
+                  <p className="text-muted-foreground">
+                    Allocating Party ID for <span className="font-semibold text-foreground">{user.name}</span>
+                  </p>
+                </div>
 
-                  <div className="text-center">
-                    <button
-                      onClick={() => window.location.href = '/auth/logout'}
-                      className="btn btn-secondary btn-small"
-                    >
-                      Sign Out
-                    </button>
+                <div className="bg-secondary/40 rounded-xl p-4 border border-border/50 space-y-3">
+                  <div className="flex items-start gap-3">
+                    <div className="mt-1 w-5 h-5 rounded-full bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-[10px]">
+                      <Shield className="w-3 h-3" />
+                    </div>
+                    <div>
+                      <h4 className="text-sm font-semibold">Auth0 Verified</h4>
+                      <p className="text-xs text-muted-foreground">{user.email}</p>
+                    </div>
+                  </div>
+                  <div className="w-full h-[1px] bg-border/50" />
+                  <div className="flex items-start gap-3">
+                    <div className="mt-1 w-5 h-5 rounded-full bg-blue-500/20 text-blue-600 dark:text-blue-400 flex items-center justify-center text-[10px]">
+                      <Loader2 className="w-3 h-3" />
+                    </div>
+                    <div>
+                      <h4 className="text-sm font-semibold">Party Allocation</h4>
+                      <p className="text-xs text-muted-foreground">Waiting for confirmation...</p>
+                    </div>
                   </div>
                 </div>
-              )}
-            </div>
+
+                <form onSubmit={handleOnboarding} className="space-y-6">
+                  <div className="space-y-2">
+                    <label htmlFor="email" className="text-sm font-medium ml-1">Confirm Email</label>
+                    <input
+                      id="email"
+                      type="email"
+                      value={user.email || email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      disabled={!!user.email || isOnboarding}
+                      required
+                      className="w-full h-12 rounded-xl bg-white/50 dark:bg-slate-900/50 border border-border focus:border-sky-500/30 focus:ring-4 focus:ring-sky-500/10 transition-all outline-none px-4"
+                    />
+                  </div>
+
+                  <button
+                    type="submit"
+                    className="w-full h-14 rounded-xl font-semibold text-white shadow-lg shadow-sky-500/25 hover:shadow-sky-500/40 transition-all active:scale-95 flex items-center justify-center gap-3 bg-[linear-gradient(135deg,#2dd4bf_0%,#3b82f6_100%)] disabled:opacity-80 disabled:cursor-not-allowed"
+                    disabled={isOnboarding}
+                  >
+                    {isOnboarding ? (
+                      <>
+                        <Loader2 className="w-5 h-5 animate-spin" />
+                        Setting up...
+                      </>
+                    ) : (
+                      <>
+                        Connect to Network
+                        <ArrowRight className="w-5 h-5" />
+                      </>
+                    )}
+                  </button>
+                </form>
+
+                <div className="text-center">
+                  <button
+                    onClick={() => window.location.href = '/auth/logout'}
+                    className="text-sm text-muted-foreground hover:text-destructive transition-colors"
+                  >
+                    Sign out and switch account
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         </div>
 
-        {/* System Information */}
-        <div className="mx-auto mt-16 max-w-4xl">
-          <div className="card enhanced-auth-card">
-            <div className="card-header text-center">
-              <h3 className="card-title text-xl">Platform Information</h3>
-            </div>
-            <div className="card-content">
-              <div className="system-grid">
-                <div className="system-item">
-                  <span className="system-label">Network Environment</span>
-                  <span className="system-value">Canton Testnet</span>
-                </div>
-                <div className="system-item">
-                  <span className="system-label">Token Standard</span>
-                  <span className="system-value">CIP0056 Compliant</span>
-                </div>
-                <div className="system-item">
-                  <span className="system-label">Authentication</span>
-                  <span className="system-value">Auth0 Enterprise</span>
-                </div>
-                <div className="system-item">
-                  <span className="system-label">Security Level</span>
-                  <span className="system-value flex items-center">
-                    <div className="mr-2 h-2 w-2 rounded-full bg-green-500"></div>
-                    Enterprise Grade
-                  </span>
-                </div>
+        {/* Features Grid */}
+        <div className="grid md:grid-cols-3 gap-6 animate-in fade-in slide-in-from-bottom-8 duration-700 delay-300">
+          {[
+            {
+              title: "Secure Authentication",
+              desc: "Enterprise-grade security with Auth0 authentication and multi-factor protection.",
+              icon: Shield,
+              color: "blue"
+            },
+            {
+              title: "Calastone Network",
+              desc: "Built on Canton's privacy-preserving blockchain with Calastone institutional compliance.",
+              icon: Zap,
+              color: "amber"
+            },
+            {
+              title: "Multi-Party System",
+              desc: "Seamless token operations between multiple parties and organizations.",
+              icon: Users,
+              color: "indigo"
+            }
+          ].map((feature, i) => (
+            <div key={i} className="glass-card p-6 rounded-2xl border border-white/20 hover:border-indigo-500/30 transition-all duration-300 hover:shadow-lg group">
+              <div className={`w-12 h-12 rounded-xl bg-${feature.color}-50 dark:bg-${feature.color}-900/20 flex items-center justify-center text-${feature.color}-600 dark:text-${feature.color}-400 mb-4 group-hover:scale-110 transition-transform duration-300`}>
+                <feature.icon className="w-6 h-6" />
               </div>
+              <h3 className="font-semibold text-lg mb-2">{feature.title}</h3>
+              <p className="text-muted-foreground text-sm">{feature.desc}</p>
             </div>
-          </div>
+          ))}
         </div>
       </div>
     </div>

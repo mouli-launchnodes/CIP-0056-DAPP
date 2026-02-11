@@ -76,7 +76,7 @@ export function AuthWrapper({ children }: AuthWrapperProps) {
     return (
       <div className="loading-container">
         <Loader2 className="h-8 w-8 animate-spin text-primary mb-4" />
-        <p className="loading-text">Connecting to Canton Network...</p>
+        <p className="loading-text">Connecting to Calastone Network...</p>
       </div>
     )
   }
@@ -86,7 +86,7 @@ export function AuthWrapper({ children }: AuthWrapperProps) {
     return (
       <div className="loading-container">
         <AlertTriangle className="h-8 w-8 text-error mb-4" />
-        <h2 className="text-xl font-semibold mb-2">Canton Network Connection Failed</h2>
+        <h2 className="text-xl font-semibold mb-2">Calastone Network Connection Failed</h2>
         <p className="text-muted-foreground mb-4 text-center max-w-md">
           {cantonAuth.error}
         </p>

@@ -23,41 +23,37 @@ export function AppLayout({ children, userPartyId }: AppLayoutProps) {
   }
 
   return (
-    <div className="min-h-screen bg-background">
-      {/* Skip Navigation Link */}
-      <a
-        href="#main-content"
-        className="sr-only focus:not-sr-only focus:absolute focus:top-4 focus:left-4 focus:z-[9999] focus:px-4 focus:py-2 focus:bg-primary focus:text-primary-foreground focus:rounded-md focus:outline-2 focus:outline-offset-2 focus:outline-primary"
-      >
-        Skip to main content
-      </a>
-      
-      {/* Navigation Sidebar - Rendered at root level */}
-      <Navigation 
+    <div className="min-h-screen bg-background font-sans">
+      {/* Navigation Sidebar */}
+      <Navigation
         onMobileMenuToggle={handleMobileMenuToggle}
         onSidebarToggle={handleSidebarToggle}
       />
-      
-      {/* Top Navbar */}
-      <TopNavbar 
-        userPartyId={userPartyId} 
-        onSidebarToggle={handleSidebarToggle}
-        isMobileMenuOpen={isMobileMenuOpen}
-        onMobileMenuToggle={handleMobileMenuToggle}
-      />
-      
-      {/* Main Content Area */}
-      <main 
-        id="main-content"
-        className={`main-content ${isSidebarCollapsed ? 'sidebar-collapsed' : ''}`}
-        role="main"
-        aria-label="Main content"
+
+      {/* Main Content Wrapper */}
+      <div
+        className={`transition-all duration-300 min-h-screen flex flex-col ${isSidebarCollapsed ? 'lg:pl-[120px]' : 'lg:pl-[300px]'
+          }`}
       >
-        <div className="page-container">
+        {/* Top Navbar */}
+        <TopNavbar
+          userPartyId={userPartyId}
+          onSidebarToggle={handleSidebarToggle}
+          isMobileMenuOpen={isMobileMenuOpen}
+          onMobileMenuToggle={handleMobileMenuToggle}
+        />
+
+        {/* Main Content Content */}
+        <main
+          id="main-content"
+          className="flex-1 pt-24 px-6 sm:px-8 lg:px-12 pb-10"
+          role="main"
+          aria-label="Main content"
+        >
           {children}
-        </div>
-      </main>
-      
+        </main>
+      </div>
+
       <Toaster />
     </div>
   )

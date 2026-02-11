@@ -80,7 +80,9 @@ function BurnTokensContent() {
   useEffect(() => {
     const fetchTokens = async () => {
       try {
-        const response = await fetch('/api/tokens')
+        const partyId = localStorage.getItem('userPartyId')
+        const url = partyId ? `/api/tokens?partyId=${encodeURIComponent(partyId)}` : '/api/tokens'
+        const response = await fetch(url)
         if (response.ok) {
           const data = await response.json()
           setTokens(data.tokens)
@@ -105,7 +107,7 @@ function BurnTokensContent() {
       try {
         const response = await fetch(`/api/holdings?partyId=${encodeURIComponent(partyId)}&tokenId=${encodeURIComponent(tokenId)}`)
         const data = await response.json()
-        
+
         if (data.success) {
           setBalanceInfo(data.balance)
         } else {
@@ -129,7 +131,7 @@ function BurnTokensContent() {
     try {
       const response = await fetch(`/api/holdings?partyId=${encodeURIComponent(partyId)}&tokenId=${encodeURIComponent(tokenId)}`)
       const data = await response.json()
-      
+
       if (data.success) {
         setBalanceInfo(data.balance)
         toast.success('Balance refreshed')
@@ -147,7 +149,7 @@ function BurnTokensContent() {
     if (balanceInfo) {
       const requestedAmount = parseFloat(data.amount)
       const availableBalance = parseFloat(balanceInfo.available)
-      
+
       if (requestedAmount > availableBalance) {
         toast.error(`Insufficient balance. Available: ${availableBalance}, Requested: ${requestedAmount}`)
         return
@@ -156,7 +158,7 @@ function BurnTokensContent() {
 
     setIsLoading(true)
     setBurnResult(null)
-    
+
     try {
       // Step 1: Validating
       setBurnStatus({
@@ -164,25 +166,35 @@ function BurnTokensContent() {
         message: 'Validating balance and burn parameters...',
         progress: 20
       })
-      
+
       await new Promise(resolve => setTimeout(resolve, 800))
-      
+
       // Step 2: Burning
       setBurnStatus({
         step: 'burning',
-        message: 'Submitting burn transaction to Canton Network...',
+        message: 'Submitting burn transaction to Calastone Network...',
         progress: 50
       })
-      
+
+      const partyId = localStorage.getItem('userPartyId')
       const response = await fetch('/api/burn', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify(data),
+        body: JSON.stringify({ ...data, partyId }),
       })
 
       const responseData = await response.json()
+
+      // Handle party re-allocation after sandbox restart
+      if (response.status === 409 && responseData.newPartyId) {
+        localStorage.setItem('userPartyId', responseData.newPartyId)
+        toast.info('Session updated after ledger restart. Please try again.')
+        setBurnStatus({ step: 'error', message: 'Session updated. Please try again.', progress: 0 })
+        setIsLoading(false)
+        return
+      }
 
       if (!response.ok) {
         throw new Error(responseData.error || 'Failed to burn tokens')
@@ -194,16 +206,16 @@ function BurnTokensContent() {
         message: 'Confirming transaction on the network...',
         progress: 80
       })
-      
+
       await new Promise(resolve => setTimeout(resolve, 1000))
-      
+
       // Step 4: Completed
       setBurnStatus({
         step: 'completed',
         message: 'Tokens burned successfully!',
         progress: 100
       })
-      
+
       setBurnResult(responseData.transaction)
       toast.success('Tokens burned successfully!')
       reset({
@@ -212,7 +224,7 @@ function BurnTokensContent() {
         amount: '',
       })
       setBalanceInfo(null)
-      
+
     } catch (error) {
       setBurnStatus({
         step: 'error',
@@ -232,209 +244,202 @@ function BurnTokensContent() {
   const isInsufficientBalance = burnAmount > availableBalance && burnAmount > 0
 
   return (
-    <div className="page-container">
+    <div className="space-y-8 max-w-2xl mx-auto py-8">
       {/* Professional Page Header */}
-      <div className="page-header">
-        <h1 className="page-title">Burn Fund Tokens</h1>
-        <p className="page-description">
-          Permanently destroy tokens from circulation. This action is <strong>irreversible</strong> and will reduce the total supply.
+      <div className="space-y-2">
+        <h1 className="text-4xl font-bold tracking-tight text-foreground sm:text-5xl bg-clip-text text-transparent bg-gradient-to-r from-red-500 to-orange-600 dark:from-red-400 dark:to-orange-400">
+          Burn Fund Tokens
+        </h1>
+        <p className="text-lg text-muted-foreground leading-relaxed">
+          Permanently destroy tokens from circulation. This action is <strong className="text-destructive font-semibold">irreversible</strong> and will reduce the total supply.
         </p>
       </div>
 
       {/* Enhanced Form Card */}
-      <div className="enhanced-form-card animate-fade-in-up">
-        <div className="card-header">
-          <h2 className="card-title">Burn Configuration</h2>
-          <p className="card-description">
-            Select a token and specify the amount to permanently remove from circulation
-          </p>
+      <div className="glass-card p-6 sm:p-8 rounded-[2rem] border border-white/20 shadow-xl relative overflow-hidden">
+        <div className="absolute top-0 right-0 p-6 opacity-5">
+          <Flame className="w-32 h-32 text-orange-500 transform rotate-12" />
         </div>
-        <div className="card-content">
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-8">
+
+        <div className="relative">
+          <div className="mb-8">
+            <h2 className="text-xl font-semibold flex items-center gap-2 text-foreground">
+              <div className="w-8 h-8 rounded-lg bg-orange-50 dark:bg-orange-900/20 flex items-center justify-center text-orange-600 dark:text-orange-400">
+                <Flame className="w-4 h-4" />
+              </div>
+              Burn Configuration
+            </h2>
+            <p className="text-sm text-muted-foreground mt-1 ml-10">
+              Select a token and specify the amount to permanently remove from circulation
+            </p>
+          </div>
+
+          <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
             {/* Party Information Section */}
-            <div className="form-section">
-              <h3 className="form-section-title">Party Information</h3>
-              <div className="form-group">
-                <label htmlFor="partyId" className="form-label required">Party ID</label>
-                <div className="relative">
-                  <input
-                    id="partyId"
-                    placeholder="Enter your Party ID"
-                    {...register('partyId')}
-                    disabled={isLoading || !!userPartyId}
-                    className={`form-input ${
-                      touchedFields.partyId 
-                        ? errors.partyId 
-                          ? 'border-error focus:border-error' 
-                          : partyId && partyId.length > 0
-                            ? 'border-success focus:border-success'
-                            : 'border-input-border'
-                        : 'border-input-border'
-                    }`}
-                  />
-                  {touchedFields.partyId && partyId && !errors.partyId && (
-                    <div className="absolute right-3 top-1/2 transform -translate-y-1/2">
-                      <CheckCircle className="h-4 w-4 text-success" />
-                    </div>
-                  )}
-                </div>
-                {errors.partyId && (
-                  <div className="form-error">
-                    <AlertTriangle className="h-3 w-3" />
-                    {errors.partyId.message}
-                  </div>
-                )}
+            <div className="space-y-4">
+              <label htmlFor="partyId" className="text-sm font-medium text-foreground flex items-center justify-between">
+                <span>Party ID <span className="text-destructive">*</span></span>
                 {userPartyId && (
-                  <div className="text-xs text-success mt-1 flex items-center gap-1">
+                  <span className="text-xs text-emerald-600 dark:text-emerald-400 flex items-center gap-1 bg-emerald-50 dark:bg-emerald-900/20 px-2 py-0.5 rounded-full">
                     <CheckCircle className="h-3 w-3" />
                     Using stored Party ID
-                  </div>
+                  </span>
                 )}
-                <p className="form-help">The Party ID that owns the tokens to burn</p>
+              </label>
+              <div className="relative group">
+                <input
+                  id="partyId"
+                  placeholder="Enter your Party ID"
+                  {...register('partyId')}
+                  disabled={isLoading || !!userPartyId}
+                  className={`w-full h-12 px-4 rounded-xl bg-background/50 border transition-all duration-200 outline-none focus:ring-2 focus:ring-orange-500/20 disabled:opacity-50 disabled:cursor-not-allowed ${touchedFields.partyId && errors.partyId ? 'border-destructive focus:border-destructive' : 'border-input hover:border-orange-500/50 focus:border-orange-500'
+                    }`}
+                />
               </div>
+              {errors.partyId && (
+                <p className="text-xs text-destructive flex items-center gap-1 mt-1 animate-in slide-in-from-top-1">
+                  <AlertTriangle className="h-3 w-3" />
+                  {errors.partyId.message}
+                </p>
+              )}
             </div>
 
             {/* Token Selection & Amount Section */}
-            <div className="form-section">
-              <h3 className="form-section-title">Token Selection & Amount</h3>
-              <div className="form-grid">
-                <div className="form-group">
-                  <label htmlFor="tokenId" className="form-label required">Token to Burn</label>
-                  <select 
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="space-y-4">
+                <label htmlFor="tokenId" className="text-sm font-medium text-foreground">
+                  Token to Burn <span className="text-destructive">*</span>
+                </label>
+                <div className="relative">
+                  <select
                     id="tokenId"
                     {...register('tokenId')}
                     disabled={isLoading}
-                    className="form-select"
+                    className="w-full h-12 px-4 rounded-xl bg-background/50 border border-input hover:border-orange-500/50 focus:border-orange-500 transition-all duration-200 outline-none focus:ring-2 focus:ring-orange-500/20 appearance-none cursor-pointer"
                   >
-                    <option value="">Select a token to burn</option>
+                    <option value="">Select a token</option>
                     {tokens.map((token) => (
                       <option key={token.id} value={token.id}>
                         {token.name} ({token.currency})
                       </option>
                     ))}
                   </select>
-                  {errors.tokenId && (
-                    <div className="form-error">
-                      <AlertTriangle className="h-3 w-3" />
-                      {errors.tokenId.message}
-                    </div>
-                  )}
-                  <p className="form-help">Choose the token to permanently destroy</p>
+                  <div className="absolute right-4 top-1/2 transform -translate-y-1/2 pointer-events-none text-muted-foreground">
+                    <svg width="10" height="6" viewBox="0 0 10 6" fill="none" xmlns="http://www.w3.org/2000/svg">
+                      <path d="M1 1L5 5L9 1" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
+                  </div>
                 </div>
+                {errors.tokenId && (
+                  <p className="text-xs text-destructive flex items-center gap-1 mt-1">
+                    <AlertTriangle className="h-3 w-3" />
+                    {errors.tokenId.message}
+                  </p>
+                )}
+              </div>
 
-                <div className="form-group">
-                  <label htmlFor="amount" className="form-label required">Amount to Burn</label>
-                  <input
-                    id="amount"
-                    type="number"
-                    step="0.000001"
-                    placeholder="0.000000"
-                    {...register('amount')}
-                    disabled={isLoading}
-                    className={`form-input ${
-                      isInsufficientBalance ? 'border-error focus:border-error' : ''
+              <div className="space-y-4">
+                <label htmlFor="amount" className="text-sm font-medium text-foreground">
+                  Amount to Burn <span className="text-destructive">*</span>
+                </label>
+                <input
+                  id="amount"
+                  type="number"
+                  step="0.000001"
+                  placeholder="0.000000"
+                  {...register('amount')}
+                  disabled={isLoading}
+                  className={`w-full h-12 px-4 rounded-xl bg-background/50 border transition-all duration-200 outline-none focus:ring-2 focus:ring-orange-500/20 ${errors.amount || isInsufficientBalance ? 'border-destructive focus:border-destructive' : 'border-input hover:border-orange-500/50 focus:border-orange-500'
                     }`}
-                  />
-                  {errors.amount && (
-                    <div className="form-error">
-                      <AlertTriangle className="h-3 w-3" />
-                      {errors.amount.message}
-                    </div>
-                  )}
-                  {isInsufficientBalance && (
-                    <div className="form-error">
-                      <AlertTriangle className="h-3 w-3" />
-                      Insufficient balance. Available: {availableBalance}
-                    </div>
-                  )}
-                  <p className="form-help">Number of tokens to permanently destroy</p>
-                </div>
+                />
+                {errors.amount && (
+                  <p className="text-xs text-destructive flex items-center gap-1 mt-1">
+                    <AlertTriangle className="h-3 w-3" />
+                    {errors.amount.message}
+                  </p>
+                )}
+                {isInsufficientBalance && (
+                  <p className="text-xs text-destructive flex items-center gap-1 mt-1">
+                    <AlertTriangle className="h-3 w-3" />
+                    Insufficient balance
+                  </p>
+                )}
               </div>
             </div>
 
             {/* Balance Display */}
             {tokenId && (
-              <div className="form-section" style={{ background: 'var(--accent-light)', borderColor: 'var(--accent-border)' }}>
-                <div className="flex items-center justify-between mb-4">
-                  <h3 className="form-section-title">Current Balance</h3>
+              <div className="p-4 rounded-xl bg-accent/50 border border-accent rounded-xl animate-in fade-in slide-in-from-top-2">
+                <div className="flex items-center justify-between mb-2">
+                  <h3 className="text-sm font-semibold text-foreground">Current Balance</h3>
                   <button
                     type="button"
                     onClick={refreshBalance}
                     disabled={isCheckingBalance}
-                    className="btn btn-sm btn-outline"
+                    className="p-1.5 rounded-lg hover:bg-background/50 text-muted-foreground hover:text-foreground transition-colors"
                   >
-                    <RefreshCw className={`h-4 w-4 ${isCheckingBalance ? 'animate-spin' : ''}`} />
+                    <RefreshCw className={`h-3.5 w-3.5 ${isCheckingBalance ? 'animate-spin' : ''}`} />
                   </button>
                 </div>
-                
+
                 {isCheckingBalance ? (
-                  <div className="flex items-center gap-2 py-4">
-                    <Loader2 className="h-4 w-4 animate-spin text-accent" />
-                    <span className="text-muted-foreground">Checking balance...</span>
+                  <div className="flex items-center gap-2 py-2">
+                    <Loader2 className="h-4 w-4 animate-spin text-orange-500" />
+                    <span className="text-sm text-muted-foreground">Checking balance...</span>
                   </div>
                 ) : balanceInfo ? (
-                  <div className="space-y-4">
-                    <div className="text-3xl font-bold text-foreground">
-                      {parseFloat(balanceInfo.available).toLocaleString()}
+                  <div className="space-y-2">
+                    <div className="flex items-baseline gap-2">
+                      <span className="text-2xl font-bold text-foreground tracking-tight">
+                        {parseFloat(balanceInfo.available).toLocaleString()}
+                      </span>
+                      <span className="text-sm font-medium text-muted-foreground">{balanceInfo.token}</span>
                     </div>
-                    <div className="text-sm text-muted-foreground">
-                      {balanceInfo.token} available for burning
-                    </div>
-                    {balanceInfo.locked && parseFloat(balanceInfo.locked) > 0 && (
-                      <div className="flex items-center gap-2 text-warning text-sm">
-                        <AlertTriangle className="h-4 w-4" />
-                        <span>{parseFloat(balanceInfo.locked).toLocaleString()} locked in pending transfers</span>
-                      </div>
-                    )}
-                    {balanceInfo.total && parseFloat(balanceInfo.locked || '0') > 0 && (
-                      <div className="text-xs text-muted-foreground">
-                        Total balance (including locked): {parseFloat(balanceInfo.total).toLocaleString()}
-                      </div>
-                    )}
-                    {burnAmount > 0 && (
-                      <div className="pt-4 border-t border-accent-border">
-                        <div className="flex justify-between text-sm">
-                          <span className="text-muted-foreground">After burn:</span>
-                          <span className="font-semibold">
-                            {Math.max(0, availableBalance - burnAmount).toLocaleString()}
-                          </span>
-                        </div>
+
+                    {burnAmount > 0 && !isInsufficientBalance && (
+                      <div className="pt-2 mt-2 border-t border-border/50 flex justify-between text-xs">
+                        <span className="text-muted-foreground">Remaining after burn:</span>
+                        <span className="font-semibold text-orange-600 dark:text-orange-400">
+                          {Math.max(0, availableBalance - burnAmount).toLocaleString()}
+                        </span>
                       </div>
                     )}
                   </div>
                 ) : (
-                  <p className="text-muted-foreground py-4">Select a token to view balance</p>
+                  <p className="text-sm text-muted-foreground py-2">Select a token to view balance</p>
                 )}
               </div>
             )}
 
             {/* Warning for no tokens */}
             {tokens.length === 0 && (
-              <div className="alert alert-warning">
-                <AlertTriangle className="alert-icon" />
+              <div className="p-4 rounded-xl bg-yellow-500/10 border border-yellow-500/20 flex gap-3">
+                <AlertTriangle className="h-5 w-5 text-yellow-600 dark:text-yellow-500 flex-shrink-0" />
                 <div>
-                  <strong>No tokens available</strong>
-                  <p>Please create a token contract first before burning tokens.</p>
+                  <h4 className="text-sm font-semibold text-yellow-800 dark:text-yellow-400">No tokens available</h4>
+                  <p className="text-xs text-yellow-700/80 dark:text-yellow-500/80 mt-1">Please create a token contract first before burning tokens.</p>
                 </div>
               </div>
             )}
 
             {/* Submit Button */}
-            <button 
-              type="submit" 
-              className={`btn btn-primary btn-lg w-full ${isLoading ? 'btn-loading' : ''} ${!isValid || isInsufficientBalance ? 'opacity-60' : ''}`}
+            <button
+              type="submit"
+              className={`w-full h-14 rounded-xl text-lg font-semibold text-white shadow-lg transition-all duration-300 flex items-center justify-center gap-2 relative overflow-hidden group ${isLoading || tokens.length === 0 || !isValid || isInsufficientBalance || !balanceInfo
+                  ? 'opacity-50 cursor-not-allowed bg-muted'
+                  : 'bg-gradient-to-r from-red-600 to-orange-600 hover:from-red-500 hover:to-orange-500 shadow-orange-500/20 hover:shadow-orange-500/30 active:scale-[0.99] hover:-translate-y-0.5'
+                }`}
               disabled={isLoading || tokens.length === 0 || !isValid || isInsufficientBalance || !balanceInfo}
-              style={{ 
-                background: 'linear-gradient(135deg, #dc2626, #ea580c)',
-                borderColor: '#dc2626'
-              }}
             >
               {isLoading ? (
-                'Burning Tokens...'
+                <>
+                  <Loader2 className="h-5 w-5 animate-spin" />
+                  <span>Processing Burn...</span>
+                </>
               ) : (
                 <>
-                  <Flame className="h-5 w-5" />
-                  Burn {amount || '0'} {selectedToken?.currency || 'Tokens'}
+                  <Flame className="h-5 w-5 group-hover:scale-110 transition-transform duration-300" />
+                  <span>Burn {amount ? `${amount} ${selectedToken?.currency || 'Tokens'}` : 'Tokens'}</span>
                 </>
               )}
             </button>
@@ -444,68 +449,50 @@ function BurnTokensContent() {
 
       {/* Live Status Updates */}
       {isLoading && (
-        <div className="card animate-slide-in-right mt-8">
-          <div className="card-header">
-            <h3 className="card-title flex items-center">
-              <Loader2 className="mr-3 h-5 w-5 animate-spin" />
-              Burning in Progress
-            </h3>
-            <p className="card-description">
-              Please wait while we process your burn transaction
-            </p>
+        <div className="glass-card rounded-[2rem] border border-white/20 shadow-xl p-8 mt-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
+          <div className="flex items-center gap-4 mb-6">
+            <div className="w-12 h-12 rounded-full bg-orange-50 dark:bg-orange-900/30 flex items-center justify-center text-orange-600 dark:text-orange-400 shadow-sm">
+              <Loader2 className="h-6 w-6 animate-spin" />
+            </div>
+            <div>
+              <h3 className="text-xl font-bold text-foreground">Burning in Progress</h3>
+              <p className="text-muted-foreground">Please wait while we process your burn transaction</p>
+            </div>
           </div>
-          <div className="card-content space-y-6">
+
+          <div className="space-y-6">
             {/* Progress Bar */}
-            <div className="w-full bg-muted rounded-full h-2">
-              <div 
-                className="h-2 rounded-full transition-all duration-500 ease-out"
-                style={{ 
-                  width: `${burnStatus.progress}%`,
-                  background: 'linear-gradient(135deg, #dc2626, #ea580c)'
-                }}
-              />
+            <div className="w-full bg-secondary rounded-full h-3 overflow-hidden">
+              <div
+                className="bg-gradient-to-r from-red-500 to-orange-500 h-full rounded-full transition-all duration-500 ease-out relative"
+                style={{ width: `${burnStatus.progress}%` }}
+              >
+                <div className="absolute inset-0 bg-white/20 animate-pulse-subtle"></div>
+              </div>
             </div>
-            
+
             {/* Status Message */}
-            <div className="flex items-center space-x-3">
-              <div className={`w-3 h-3 rounded-full ${
-                burnStatus.step === 'error' ? 'bg-error' : 'animate-pulse'
-              }`} style={{ 
-                backgroundColor: burnStatus.step === 'error' ? 'var(--error)' : '#dc2626'
-              }} />
-              <span className="text-sm font-medium">{burnStatus.message}</span>
+            <div className="flex items-center gap-3 bg-secondary/30 p-4 rounded-xl border border-secondary">
+              <div className={`w-2.5 h-2.5 rounded-full ${burnStatus.step === 'error' ? 'bg-destructive' : 'bg-orange-500 animate-pulse'
+                }`} />
+              <span className="text-sm font-medium text-foreground">{burnStatus.message}</span>
             </div>
-            
+
             {/* Status Steps */}
-            <div className="grid grid-cols-4 gap-2 text-xs">
-              <div className={`text-center p-2 rounded ${
-                burnStatus.progress >= 20 ? 'text-white' : 'bg-muted text-muted-foreground'
-              }`} style={{
-                background: burnStatus.progress >= 20 ? 'linear-gradient(135deg, #dc2626, #ea580c)' : undefined
-              }}>
-                Validating
-              </div>
-              <div className={`text-center p-2 rounded ${
-                burnStatus.progress >= 50 ? 'text-white' : 'bg-muted text-muted-foreground'
-              }`} style={{
-                background: burnStatus.progress >= 50 ? 'linear-gradient(135deg, #dc2626, #ea580c)' : undefined
-              }}>
-                Burning
-              </div>
-              <div className={`text-center p-2 rounded ${
-                burnStatus.progress >= 80 ? 'text-white' : 'bg-muted text-muted-foreground'
-              }`} style={{
-                background: burnStatus.progress >= 80 ? 'linear-gradient(135deg, #dc2626, #ea580c)' : undefined
-              }}>
-                Confirming
-              </div>
-              <div className={`text-center p-2 rounded ${
-                burnStatus.progress >= 100 ? 'text-white' : 'bg-muted text-muted-foreground'
-              }`} style={{
-                background: burnStatus.progress >= 100 ? 'linear-gradient(135deg, #dc2626, #ea580c)' : undefined
-              }}>
-                Completed
-              </div>
+            <div className="grid grid-cols-4 gap-2">
+              {[
+                { label: 'Validating', step: 20 },
+                { label: 'Burning', step: 50 },
+                { label: 'Confirming', step: 80 },
+                { label: 'Completed', step: 100 }
+              ].map((s) => (
+                <div key={s.label} className={`text-center py-2.5 px-1 rounded-lg text-xs font-semibold transition-colors duration-300 ${burnStatus.progress >= s.step
+                    ? 'bg-orange-50 dark:bg-orange-900/20 text-orange-600 dark:text-orange-400 border border-orange-100 dark:border-orange-800'
+                    : 'bg-secondary/50 text-muted-foreground border border-transparent'
+                  }`}>
+                  {s.label}
+                </div>
+              ))}
             </div>
           </div>
         </div>
@@ -513,32 +500,37 @@ function BurnTokensContent() {
 
       {/* Error Display */}
       {burnStatus.step === 'error' && !isLoading && (
-        <div className="card animate-slide-in-right mt-8" style={{ background: 'var(--error-light)', borderColor: 'var(--error-border)' }}>
-          <div className="card-header" style={{ background: 'var(--error)', color: 'white' }}>
-            <h3 className="card-title flex items-center text-white">
-              <AlertTriangle className="mr-3 h-6 w-6" />
-              Burning Failed
-            </h3>
-            <p className="card-description text-white/90">
-              There was an issue processing your burn transaction
-            </p>
-          </div>
-          <div className="card-content space-y-4">
-            <div className="p-4 bg-white border border-error-border rounded-lg">
-              <p className="text-error font-medium">{burnStatus.message}</p>
+        <div className="glass-card rounded-[2rem] border border-destructive/30 shadow-2xl shadow-destructive/10 p-8 mt-8 animate-in fade-in slide-in-from-bottom-4 duration-500 relative overflow-hidden">
+          <div className="absolute inset-0 bg-destructive/5 pointer-events-none" />
+          <div className="relative">
+            <div className="flex items-center gap-4 mb-6">
+              <div className="w-12 h-12 rounded-full bg-destructive/10 flex items-center justify-center text-destructive shadow-sm">
+                <AlertTriangle className="h-6 w-6" />
+              </div>
+              <div>
+                <h3 className="text-xl font-bold text-foreground">Burning Failed</h3>
+                <p className="text-muted-foreground">There was an issue processing your burn transaction</p>
+              </div>
             </div>
-            
-            <div className="flex gap-4">
-              <button 
+
+            <div className="p-4 bg-white/50 dark:bg-black/20 border border-destructive/20 rounded-xl mb-6">
+              <p className="text-destructive font-medium flex items-start gap-2">
+                <span className="mt-1 block w-1.5 h-1.5 rounded-full bg-destructive flex-shrink-0" />
+                {burnStatus.message}
+              </p>
+            </div>
+
+            <div className="flex flex-col sm:flex-row gap-4">
+              <button
                 onClick={() => {
                   setBurnStatus({ step: 'idle', message: '', progress: 0 })
                 }}
-                className="btn btn-primary flex-1"
+                className="flex-1 h-12 rounded-xl font-medium bg-foreground text-background hover:bg-foreground/90 transition-all shadow-md active:scale-95"
               >
                 Try Again
               </button>
               <Link href="/holdings" className="flex-1">
-                <button className="btn btn-secondary w-full">
+                <button className="w-full h-12 rounded-xl font-medium bg-secondary text-secondary-foreground hover:bg-secondary/80 transition-all">
                   Check Holdings
                 </button>
               </Link>
@@ -549,57 +541,63 @@ function BurnTokensContent() {
 
       {/* Success Result Card */}
       {burnResult && (
-        <div className="card animate-slide-in-right mt-8" style={{ background: 'var(--success-light)', borderColor: 'var(--success-border)' }}>
-          <div className="card-header" style={{ background: 'var(--success)', color: 'white' }}>
-            <h3 className="card-title flex items-center text-white">
-              <CheckCircle className="mr-3 h-6 w-6" />
-              Tokens Burned Successfully!
-            </h3>
-            <p className="card-description text-white/90">
-              Your tokens have been permanently removed from circulation
-            </p>
-          </div>
-          <div className="card-content space-y-6">
-            <div>
-              <label className="form-label text-success">Transaction Hash:</label>
-              <div className="flex items-center space-x-3 p-4 bg-white border border-success-border rounded-lg mt-2">
-                <code className="text-sm font-mono text-success flex-1 break-all">
-                  {burnResult.transactionHash}
-                </code>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowBlockExplorer(true)
-                  }}
-                  className="btn btn-sm btn-outline border-success text-success hover:bg-success hover:text-white"
-                >
-                  <ExternalLink className="h-4 w-4" />
-                </button>
+        <div className="glass-card rounded-[2rem] border border-emerald-500/30 shadow-2xl shadow-emerald-500/10 mt-8 relative overflow-hidden animate-in fade-in slide-in-from-bottom-8 duration-700">
+          <div className="absolute inset-0 bg-gradient-to-br from-emerald-500/5 to-teal-500/5 pointer-events-none" />
+
+          <div className="p-8 sm:p-10 relative">
+            <div className="flex items-center gap-4 mb-6">
+              <div className="w-12 h-12 rounded-full bg-emerald-100 dark:bg-emerald-900/30 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shadow-sm">
+                <CheckCircle className="h-6 w-6" />
+              </div>
+              <div>
+                <h3 className="text-2xl font-bold text-foreground">Tokens Burned Successfully!</h3>
+                <p className="text-muted-foreground">Your tokens have been permanently removed from circulation</p>
               </div>
             </div>
 
-            <div className="grid-responsive cols-2">
-              <div className="p-4 bg-white border border-success-border rounded-lg">
-                <label className="form-label text-success">Status:</label>
-                <p className="text-lg font-semibold text-success capitalize mt-1">{burnResult.status}</p>
-              </div>
-              {burnResult.blockNumber && (
-                <div className="p-4 bg-white border border-success-border rounded-lg">
-                  <label className="form-label text-success">Block Number:</label>
-                  <p className="text-lg font-semibold text-success mt-1">{burnResult.blockNumber}</p>
+            <div className="space-y-6">
+              <div className="bg-white/50 dark:bg-black/20 rounded-xl border border-black/5 dark:border-white/5 p-6 space-y-4 backdrop-blur-sm">
+                <div className="space-y-2">
+                  <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Transaction Hash</label>
+                  <div className="flex items-center gap-3">
+                    <code className="text-sm font-mono text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/10 px-3 py-1.5 rounded-lg border border-emerald-100 dark:border-emerald-900/20 flex-1 break-all transition-colors hover:bg-emerald-100/50">
+                      {burnResult.transactionHash}
+                    </code>
+                    <button
+                      type="button"
+                      onClick={() => setShowBlockExplorer(true)}
+                      className="p-2 rounded-lg hover:bg-black/5 dark:hover:bg-white/5 text-muted-foreground hover:text-foreground transition-colors"
+                      title="View in Block Explorer"
+                    >
+                      <ExternalLink className="h-4 w-4" />
+                    </button>
+                  </div>
                 </div>
-              )}
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="p-4 rounded-xl bg-secondary/30 border border-secondary/50">
+                    <label className="text-xs text-muted-foreground font-medium">Status</label>
+                    <p className="text-lg font-semibold text-emerald-600 dark:text-emerald-400 capitalize mt-0.5">{burnResult.status}</p>
+                  </div>
+                  {burnResult.blockNumber && (
+                    <div className="p-4 rounded-xl bg-secondary/30 border border-secondary/50">
+                      <label className="text-xs text-muted-foreground font-medium">Block Number</label>
+                      <p className="text-lg font-semibold text-foreground mt-0.5">{burnResult.blockNumber}</p>
+                    </div>
+                  )}
+                </div>
+              </div>
             </div>
 
-            <div className="flex gap-4">
+            <div className="flex flex-col sm:flex-row gap-4 mt-8">
               <Link href="/holdings" className="flex-1">
-                <button className="btn btn-accent w-full">
+                <button className="w-full h-12 rounded-xl font-medium bg-secondary text-secondary-foreground hover:bg-secondary/80 transition-all flex items-center justify-center gap-2">
                   <Eye className="h-4 w-4" />
                   View Holdings
                 </button>
               </Link>
               <Link href="/dashboard" className="flex-1">
-                <button className="btn btn-secondary w-full">
+                <button className="w-full h-12 rounded-xl font-medium bg-foreground text-background hover:bg-foreground/90 transition-all flex items-center justify-center gap-2">
                   <ArrowLeft className="h-4 w-4" />
                   Back to Dashboard
                 </button>
@@ -610,59 +608,54 @@ function BurnTokensContent() {
       )}
 
       {/* Warning Information Section */}
-      <div className="card mt-8 animate-fade-in-up" style={{ 
-        animationDelay: '0.2s',
-        background: 'var(--warning-light)', 
-        borderColor: 'var(--warning-border)' 
-      }}>
-        <div className="card-header" style={{ background: 'var(--warning)', color: 'white' }}>
-          <h3 className="card-title text-white">⚠️ Important Warning</h3>
-          <p className="card-description text-white/90">Critical information about token burning</p>
+      <div className="glass-card rounded-[2rem] p-8 border border-orange-500/20 mt-8 animate-in fade-in slide-in-from-bottom-8 duration-700 delay-200 bg-orange-50/30 dark:bg-orange-900/10">
+        <div className="mb-6">
+          <h3 className="text-lg font-semibold flex items-center gap-2 text-foreground">
+            <AlertTriangle className="w-5 h-5 text-orange-500" />
+            Important Warning
+          </h3>
+          <p className="text-muted-foreground text-sm ml-7">Critical information about token burning</p>
         </div>
-        <div className="card-content">
-          <div className="grid-responsive cols-2">
-            <div>
-              <h4 className="font-semibold mb-4 text-warning">Burn Process Details</h4>
-              <ul className="space-y-3 text-sm text-muted">
-                <li className="flex items-start gap-2">
-                  <AlertTriangle className="h-4 w-4 text-warning mt-0.5 flex-shrink-0" />
-                  <strong>Irreversible:</strong> Burned tokens cannot be recovered
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+          <div>
+            <h4 className="text-sm font-semibold text-foreground mb-4 uppercase tracking-wider">Burn Process Details</h4>
+            <ul className="space-y-3">
+              {[
+                { label: "Irreversible: Burned tokens cannot be recovered", strong: "Irreversible:" },
+                { label: "Supply Impact: Total supply will be permanently reduced", strong: "Supply Impact:" },
+                { label: "Network Fees: Transaction fees apply to burn operations", strong: "Network Fees:" },
+                { label: "Confirmation: Process typically takes 10-15 seconds", strong: "Confirmation:" }
+              ].map((item, i) => (
+                <li key={i} className="flex items-start gap-3 text-sm text-muted-foreground">
+                  <div className="mt-1 w-4 h-4 rounded-full bg-orange-500/20 text-orange-600 dark:text-orange-400 flex items-center justify-center flex-shrink-0">
+                    <Flame className="w-2.5 h-2.5" />
+                  </div>
+                  <span>
+                    <strong className="text-orange-700 dark:text-orange-300">{item.strong}</strong> {item.label.replace(item.strong, '')}
+                  </span>
                 </li>
-                <li className="flex items-start gap-2">
-                  <AlertTriangle className="h-4 w-4 text-warning mt-0.5 flex-shrink-0" />
-                  <strong>Supply Impact:</strong> Total supply will be permanently reduced
+              ))}
+            </ul>
+          </div>
+
+          <div>
+            <h4 className="text-sm font-semibold text-foreground mb-4 uppercase tracking-wider">Security Features</h4>
+            <ul className="space-y-3">
+              {[
+                "Real-time balance validation before burning",
+                "Atomic transaction processing",
+                "Immutable transaction records",
+                "Enterprise-grade security protocols"
+              ].map((item, i) => (
+                <li key={i} className="flex items-start gap-3 text-sm text-muted-foreground">
+                  <div className="mt-1 w-4 h-4 rounded-full bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center flex-shrink-0">
+                    <Shield className="w-2.5 h-2.5" />
+                  </div>
+                  {item}
                 </li>
-                <li className="flex items-start gap-2">
-                  <AlertTriangle className="h-4 w-4 text-warning mt-0.5 flex-shrink-0" />
-                  <strong>Network Fees:</strong> Transaction fees apply to burn operations
-                </li>
-                <li className="flex items-start gap-2">
-                  <AlertTriangle className="h-4 w-4 text-warning mt-0.5 flex-shrink-0" />
-                  <strong>Confirmation:</strong> Process typically takes 10-15 seconds
-                </li>
-              </ul>
-            </div>
-            <div>
-              <h4 className="font-semibold mb-4 text-warning">Security Features</h4>
-              <ul className="space-y-3 text-sm text-muted">
-                <li className="flex items-start gap-2">
-                  <Shield className="h-4 w-4 text-success mt-0.5 flex-shrink-0" />
-                  Real-time balance validation before burning
-                </li>
-                <li className="flex items-start gap-2">
-                  <Shield className="h-4 w-4 text-success mt-0.5 flex-shrink-0" />
-                  Atomic transaction processing
-                </li>
-                <li className="flex items-start gap-2">
-                  <Shield className="h-4 w-4 text-success mt-0.5 flex-shrink-0" />
-                  Immutable transaction records
-                </li>
-                <li className="flex items-start gap-2">
-                  <Shield className="h-4 w-4 text-success mt-0.5 flex-shrink-0" />
-                  Enterprise-grade security protocols
-                </li>
-              </ul>
-            </div>
+              ))}
+            </ul>
           </div>
         </div>
       </div>

@@ -18,7 +18,7 @@ var pkgd14e08374fc7197d6a0de468c968ae8ba3aadbf9315476fd39071831f5923662 = requir
 
 exports.PartyRegistration = damlTypes.assembleTemplate(
 {
-  templateId: '57a1a4e4e80c9b17935e018f09c875201226ed474d3e9abe76c27d0184db4356:CIP0056Token:PartyRegistration',
+  templateId: 'f6d47f278fd0607b820da0c45858fac1ffd54ca8db0d5e93ae98d39c4fbc66d2:CIP0056Token:PartyRegistration',
   keyDecoder: damlTypes.lazyMemo(function () { return damlTypes.lazyMemo(function () { return damlTypes.Party.decoder; }); }),
   keyEncode: function (__typed__) { return damlTypes.Party.encode(__typed__); },
   decoder: damlTypes.lazyMemo(function () { return jtv.object({party: damlTypes.Party.decoder, email: damlTypes.Text.decoder, displayName: damlTypes.Text.decoder, registrationTime: damlTypes.Time.decoder, }); }),
@@ -44,7 +44,7 @@ exports.PartyRegistration = damlTypes.assembleTemplate(
 );
 
 
-damlTypes.registerTemplate(exports.PartyRegistration);
+damlTypes.registerTemplate(exports.PartyRegistration, ['f6d47f278fd0607b820da0c45858fac1ffd54ca8db0d5e93ae98d39c4fbc66d2', 'f6d47f278fd0607b820da0c45858fac1ffd54ca8db0d5e93ae98d39c4fbc66d2']);
 
 
 
@@ -61,7 +61,7 @@ exports.ExecuteMint = {
 
 exports.MintRequest = damlTypes.assembleTemplate(
 {
-  templateId: '57a1a4e4e80c9b17935e018f09c875201226ed474d3e9abe76c27d0184db4356:CIP0056Token:MintRequest',
+  templateId: 'f6d47f278fd0607b820da0c45858fac1ffd54ca8db0d5e93ae98d39c4fbc66d2:CIP0056Token:MintRequest',
   keyDecoder: damlTypes.lazyMemo(function () { return jtv.constant(undefined); }),
   keyEncode: function () { throw 'EncodeError'; },
   decoder: damlTypes.lazyMemo(function () { return jtv.object({issuer: damlTypes.Party.decoder, recipient: damlTypes.Party.decoder, tokenName: damlTypes.Text.decoder, mintAmount: damlTypes.Numeric(10).decoder, }); }),
@@ -95,7 +95,7 @@ exports.MintRequest = damlTypes.assembleTemplate(
 );
 
 
-damlTypes.registerTemplate(exports.MintRequest);
+damlTypes.registerTemplate(exports.MintRequest, ['f6d47f278fd0607b820da0c45858fac1ffd54ca8db0d5e93ae98d39c4fbc66d2', 'f6d47f278fd0607b820da0c45858fac1ffd54ca8db0d5e93ae98d39c4fbc66d2']);
 
 
 
@@ -123,7 +123,7 @@ exports.AcceptTransfer = {
 
 exports.TransferProposal = damlTypes.assembleTemplate(
 {
-  templateId: '57a1a4e4e80c9b17935e018f09c875201226ed474d3e9abe76c27d0184db4356:CIP0056Token:TransferProposal',
+  templateId: 'f6d47f278fd0607b820da0c45858fac1ffd54ca8db0d5e93ae98d39c4fbc66d2:CIP0056Token:TransferProposal',
   keyDecoder: damlTypes.lazyMemo(function () { return jtv.constant(undefined); }),
   keyEncode: function () { throw 'EncodeError'; },
   decoder: damlTypes.lazyMemo(function () { return jtv.object({issuer: damlTypes.Party.decoder, currentOwner: damlTypes.Party.decoder, newOwner: damlTypes.Party.decoder, tokenName: damlTypes.Text.decoder, transferAmount: damlTypes.Numeric(10).decoder, senderRemainingAmount: damlTypes.Numeric(10).decoder, }); }),
@@ -167,7 +167,7 @@ exports.TransferProposal = damlTypes.assembleTemplate(
 );
 
 
-damlTypes.registerTemplate(exports.TransferProposal);
+damlTypes.registerTemplate(exports.TransferProposal, ['f6d47f278fd0607b820da0c45858fac1ffd54ca8db0d5e93ae98d39c4fbc66d2', 'f6d47f278fd0607b820da0c45858fac1ffd54ca8db0d5e93ae98d39c4fbc66d2']);
 
 
 
@@ -223,7 +223,7 @@ exports.ProposeTransfer = {
 
 exports.TokenHolding = damlTypes.assembleTemplate(
 {
-  templateId: '57a1a4e4e80c9b17935e018f09c875201226ed474d3e9abe76c27d0184db4356:CIP0056Token:TokenHolding',
+  templateId: 'f6d47f278fd0607b820da0c45858fac1ffd54ca8db0d5e93ae98d39c4fbc66d2:CIP0056Token:TokenHolding',
   keyDecoder: damlTypes.lazyMemo(function () { return damlTypes.lazyMemo(function () { return pkg40f452260bef3f29dede136108fc08a88d5a5250310281067087da6f0baddff7.DA.Types.Tuple3(damlTypes.Party, damlTypes.Party, damlTypes.Text).decoder; }); }),
   keyEncode: function (__typed__) { return pkg40f452260bef3f29dede136108fc08a88d5a5250310281067087da6f0baddff7.DA.Types.Tuple3(damlTypes.Party, damlTypes.Party, damlTypes.Text).encode(__typed__); },
   decoder: damlTypes.lazyMemo(function () { return jtv.object({issuer: damlTypes.Party.decoder, owner: damlTypes.Party.decoder, tokenName: damlTypes.Text.decoder, amount: damlTypes.Numeric(10).decoder, }); }),
@@ -281,7 +281,7 @@ exports.TokenHolding = damlTypes.assembleTemplate(
 );
 
 
-damlTypes.registerTemplate(exports.TokenHolding);
+damlTypes.registerTemplate(exports.TokenHolding, ['f6d47f278fd0607b820da0c45858fac1ffd54ca8db0d5e93ae98d39c4fbc66d2', 'f6d47f278fd0607b820da0c45858fac1ffd54ca8db0d5e93ae98d39c4fbc66d2']);
 
 
 
@@ -299,7 +299,7 @@ exports.UpdateTotalSupply = {
 
 exports.TokenMetadata = damlTypes.assembleTemplate(
 {
-  templateId: '57a1a4e4e80c9b17935e018f09c875201226ed474d3e9abe76c27d0184db4356:CIP0056Token:TokenMetadata',
+  templateId: 'f6d47f278fd0607b820da0c45858fac1ffd54ca8db0d5e93ae98d39c4fbc66d2:CIP0056Token:TokenMetadata',
   keyDecoder: damlTypes.lazyMemo(function () { return damlTypes.lazyMemo(function () { return pkg40f452260bef3f29dede136108fc08a88d5a5250310281067087da6f0baddff7.DA.Types.Tuple2(damlTypes.Party, damlTypes.Text).decoder; }); }),
   keyEncode: function (__typed__) { return pkg40f452260bef3f29dede136108fc08a88d5a5250310281067087da6f0baddff7.DA.Types.Tuple2(damlTypes.Party, damlTypes.Text).encode(__typed__); },
   decoder: damlTypes.lazyMemo(function () { return jtv.object({issuer: damlTypes.Party.decoder, tokenName: damlTypes.Text.decoder, currency: damlTypes.Text.decoder, quantityPrecision: damlTypes.Int.decoder, pricePrecision: damlTypes.Int.decoder, totalSupply: damlTypes.Numeric(10).decoder, description: damlTypes.Text.decoder, }); }),
@@ -336,5 +336,5 @@ exports.TokenMetadata = damlTypes.assembleTemplate(
 );
 
 
-damlTypes.registerTemplate(exports.TokenMetadata);
+damlTypes.registerTemplate(exports.TokenMetadata, ['f6d47f278fd0607b820da0c45858fac1ffd54ca8db0d5e93ae98d39c4fbc66d2', 'f6d47f278fd0607b820da0c45858fac1ffd54ca8db0d5e93ae98d39c4fbc66d2']);
 

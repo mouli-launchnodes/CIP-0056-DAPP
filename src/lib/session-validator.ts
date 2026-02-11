@@ -26,42 +26,41 @@ export async function validateUserSession(
       }
     }
 
-    // Try to query tokens with the user's party ID to validate it exists
-    try {
-      await damlClient.getAllTokens(sessionPartyId)
-      // If this succeeds, the party exists and is valid
+    // Check if the party actually exists on the ledger (not just queryable)
+    const partyKnown = await damlClient.isPartyKnown(sessionPartyId)
+
+    if (partyKnown) {
       return {
         isValid: true,
         needsReOnboarding: false,
         currentPartyId: sessionPartyId
       }
-    } catch (error) {
-      // If this fails, the party might not exist
-      console.log(`Party validation failed for ${sessionPartyId}:`, error)
+    }
 
-      // Try to get a new party using Canton Party Service
-      if (auth0UserId) {
-        try {
-          const newPartyResult = await cantonPartyService.allocateParty(
-            auth0UserId,
-            userEmail.split('@')[0]
-          )
-          return {
-            isValid: false,
-            needsReOnboarding: true,
-            currentPartyId: newPartyResult.partyId,
-            error: 'Your session is outdated. A new Canton party has been allocated for you.'
-          }
-        } catch (allocateError) {
-          console.error('Canton party allocation failed:', allocateError)
+    // Party doesn't exist (e.g. sandbox was restarted) — try to re-allocate
+    console.log(`Party ${sessionPartyId} not found on ledger, attempting re-allocation`)
+
+    if (auth0UserId) {
+      try {
+        const newPartyResult = await cantonPartyService.allocateParty(
+          auth0UserId,
+          userEmail.split('@')[0]
+        )
+        return {
+          isValid: false,
+          needsReOnboarding: true,
+          currentPartyId: newPartyResult.partyId,
+          error: 'Your session is outdated. A new Canton party has been allocated for you.'
         }
+      } catch (allocateError) {
+        console.error('Canton party allocation failed:', allocateError)
       }
+    }
 
-      return {
-        isValid: false,
-        needsReOnboarding: true,
-        error: 'Failed to validate or reassign party ID. Please complete onboarding again.'
-      }
+    return {
+      isValid: false,
+      needsReOnboarding: true,
+      error: 'Party not found on ledger. Please complete onboarding again.'
     }
   } catch (error) {
     return {

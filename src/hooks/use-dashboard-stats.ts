@@ -61,8 +61,10 @@ export function useDashboardStats(): DashboardStats {
     
     try {
       // Fetch tokens and holdings in parallel
+      const partyId = typeof window !== 'undefined' ? localStorage.getItem('userPartyId') : null
+      const tokenUrl = partyId ? `/api/tokens?partyId=${encodeURIComponent(partyId)}` : '/api/tokens'
       const [tokensResponse, holdingsResponse] = await Promise.all([
-        fetch('/api/tokens'),
+        fetch(tokenUrl),
         fetch('/api/holdings?systemWide=true')
       ])
 

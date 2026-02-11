@@ -1,15 +1,12 @@
 'use client'
 
-import { Copy, LogOut, User, Menu, X, Bell } from 'lucide-react'
-import { toast } from 'sonner'
-import { useUser } from '@auth0/nextjs-auth0/client'
+import { Search, Menu, X, Settings, LogOut } from 'lucide-react'
 import { ThemeToggle } from './theme-toggle'
 import { useState, useEffect } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
-import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
-import * as Tooltip from '@radix-ui/react-tooltip'
-import { useReducedMotion, getAnimationConfig, getSpringConfig } from '@/hooks/use-reduced-motion'
+import { motion } from 'framer-motion'
 import { NotificationDropdown } from '@/components/notification-dropdown'
+import { useUser } from '@auth0/nextjs-auth0/client'
+import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
 
 interface TopNavbarProps {
   userPartyId: string
@@ -21,11 +18,7 @@ interface TopNavbarProps {
 export function TopNavbar({ userPartyId, onSidebarToggle, isMobileMenuOpen, onMobileMenuToggle }: TopNavbarProps) {
   const { user } = useUser()
   const [isScrolled, setIsScrolled] = useState(false)
-  const prefersReducedMotion = useReducedMotion()
-  const animationConfig = getAnimationConfig(prefersReducedMotion)
-  const springConfig = getSpringConfig(prefersReducedMotion)
 
-  // Add scroll effect for navbar shadow
   useEffect(() => {
     const handleScroll = () => {
       setIsScrolled(window.scrollY > 10)
@@ -34,219 +27,87 @@ export function TopNavbar({ userPartyId, onSidebarToggle, isMobileMenuOpen, onMo
     return () => window.removeEventListener('scroll', handleScroll)
   }, [])
 
-  const copyPartyId = () => {
-    navigator.clipboard.writeText(userPartyId)
-    toast.success('Party ID copied to clipboard!')
-  }
-
-  const handleLogout = () => {
-    localStorage.removeItem('userPartyId')
-    localStorage.removeItem('userEmail')
-    window.location.href = '/auth/logout'
-  }
-
-  const formatPartyId = (partyId: string) => {
-    if (!partyId) return 'Loading...'
-    if (partyId.length <= 12) return partyId
-    return `${partyId.substring(0, 6)}...${partyId.substring(partyId.length - 6)}`
-  }
-
-  const getUserInitials = (user: any) => {
-    if (user?.name) {
-      return user.name.split(' ').map((n: string) => n[0]).join('').toUpperCase().slice(0, 2)
-    }
-    if (user?.email) {
-      return user.email.slice(0, 2).toUpperCase()
-    }
-    return 'U'
-  }
-
-  const MotionWrapper = prefersReducedMotion ? 'nav' : motion.nav
-  const MotionButton = prefersReducedMotion ? 'button' : motion.button
-  const MotionDiv = prefersReducedMotion ? 'div' : motion.div
-
-  const navbarMotionProps = prefersReducedMotion ? {} : {
-    initial: { y: -100, opacity: 0 },
-    animate: { y: 0, opacity: 1 },
-    transition: { 
-      type: 'spring' as const, 
-      stiffness: 400, 
-      damping: 30,
-      duration: 0.6 
-    }
-  }
-
-  const buttonMotionProps = prefersReducedMotion ? {} : {
-    whileHover: { scale: 1.05 },
-    whileTap: { scale: 0.95 },
-    transition: {
-      type: 'spring' as const,
-      stiffness: springConfig.stiffness,
-      damping: springConfig.damping,
-      mass: springConfig.mass
-    }
-  }
-
   return (
-    <Tooltip.Provider>
-      <MotionWrapper 
-        className={`top-navbar ${isScrolled ? 'scrolled' : ''}`}
-        {...navbarMotionProps}
-      >
-        <div className="navbar-content">
-          {/* Left side - Mobile menu only */}
-          <div className="flex items-center gap-3 md:gap-4">
-            {/* Mobile Menu Toggle Button - Larger touch target */}
-            <MotionButton
-              onClick={() => onMobileMenuToggle?.(!isMobileMenuOpen)}
-              className="mobile-menu-button lg:hidden min-w-[44px] min-h-[44px] flex items-center justify-center"
-              aria-label="Toggle navigation menu"
-              {...buttonMotionProps}
-            >
-              <AnimatePresence mode="wait">
-                {isMobileMenuOpen ? (
-                  <MotionDiv
-                    key="close"
-                    {...(prefersReducedMotion ? {} : {
-                      initial: { rotate: -90, opacity: 0 },
-                      animate: { rotate: 0, opacity: 1 },
-                      exit: { rotate: 90, opacity: 0 },
-                      transition: { duration: 0.2 }
-                    })}
-                  >
-                    <X className="h-5 w-5" />
-                  </MotionDiv>
-                ) : (
-                  <MotionDiv
-                    key="menu"
-                    {...(prefersReducedMotion ? {} : {
-                      initial: { rotate: 90, opacity: 0 },
-                      animate: { rotate: 0, opacity: 1 },
-                      exit: { rotate: -90, opacity: 0 },
-                      transition: { duration: 0.2 }
-                    })}
-                  >
-                    <Menu className="h-5 w-5" />
-                  </MotionDiv>
-                )}
-              </AnimatePresence>
-            </MotionButton>
-          </div>
+    <motion.header
+      className={`fixed top-0 right-0 left-0 lg:left-[280px] z-30 h-20 px-6 sm:px-8 flex items-center justify-between transition-all duration-300 ${isScrolled ? 'bg-white/70 dark:bg-slate-900/70 backdrop-blur-md shadow-sm' : 'bg-transparent'
+        }`}
+      initial={{ y: -20, opacity: 0 }}
+      animate={{ y: 0, opacity: 1 }}
+      transition={{ delay: 0.2 }}
+    >
+      {/* Left Area: Mobile Toggle & Page Title/Search */}
+      <div className="flex items-center gap-4 flex-1">
+        {/* Mobile Menu Toggle */}
+        <button
+          onClick={() => onMobileMenuToggle?.(!isMobileMenuOpen)}
+          className="lg:hidden p-2 rounded-full hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
+        >
+          {isMobileMenuOpen ? <X size={24} /> : <Menu size={24} />}
+        </button>
 
-          {/* Right side - Responsive layout */}
-          <div className="navbar-right flex items-center gap-3">
-            {/* Party ID Display - Always visible */}
-            <Tooltip.Root>
-              <Tooltip.Trigger asChild>
-                <MotionDiv
-                  className="flex items-center gap-2 px-2 sm:px-3 py-2 rounded-lg border border-border bg-muted/50 hover:bg-muted transition-colors cursor-pointer"
-                  {...(prefersReducedMotion ? {} : {
-                    whileHover: { scale: 1.02 },
-                    transition: { type: 'spring' as const, stiffness: 400, damping: 25 }
-                  })}
-                  onClick={copyPartyId}
-                >
-                  <User className="h-4 w-4 flex-shrink-0 text-muted-foreground" />
-                  <span className="text-xs font-mono text-muted-foreground max-w-[80px] sm:max-w-[120px] md:max-w-[180px] truncate" title={userPartyId}>
-                    {formatPartyId(userPartyId)}
-                  </span>
-                  <Copy className="h-3 w-3 text-muted-foreground flex-shrink-0" />
-                </MotionDiv>
-              </Tooltip.Trigger>
-              <Tooltip.Portal>
-                <Tooltip.Content
-                  className="bg-foreground text-background px-3 py-2 rounded-lg text-xs z-50 font-mono max-w-[300px]"
-                  sideOffset={5}
-                >
-                  <MotionDiv
-                    {...(prefersReducedMotion ? {} : {
-                      initial: { opacity: 0, scale: 0.8 },
-                      animate: { opacity: 1, scale: 1 },
-                      exit: { opacity: 0, scale: 0.8 }
-                    })}
-                  >
-                    <p className="text-muted-foreground mb-1">Click to copy:</p>
-                    <p className="break-all">{userPartyId}</p>
-                  </MotionDiv>
-                  <Tooltip.Arrow className="fill-foreground" />
-                </Tooltip.Content>
-              </Tooltip.Portal>
-            </Tooltip.Root>
-
-            {/* Icon buttons container */}
-            <div className="flex items-center gap-2">
-              {/* Theme Toggle */}
-              <ThemeToggle />
-
-              {/* Notification Dropdown */}
-              <NotificationDropdown userPartyId={userPartyId} />
-            </div>
-
-            {/* User Profile Dropdown - Mobile optimized */}
-            {user && (
-              <DropdownMenu.Root>
-                <DropdownMenu.Trigger asChild>
-                  <MotionButton 
-                    className="user-profile min-w-[44px] min-h-[44px]"
-                    {...buttonMotionProps}
-                  >
-                    <div className="user-avatar">
-                      {user.picture ? (
-                        <img 
-                          src={user.picture} 
-                          alt={user.name || 'User'} 
-                          className="w-full h-full rounded-full object-cover"
-                        />
-                      ) : (
-                        <span className="text-xs font-semibold">
-                          {getUserInitials(user)}
-                        </span>
-                      )}
-                    </div>
-                    <div className="hidden lg:block">
-                      <div className="text-sm font-medium text-foreground truncate max-w-24">
-                        {user.name || 'User'}
-                      </div>
-                      <div className="text-xs text-muted-foreground truncate max-w-24">
-                        {user.email}
-                      </div>
-                    </div>
-                  </MotionButton>
-                </DropdownMenu.Trigger>
-
-                <DropdownMenu.Portal>
-                  <DropdownMenu.Content
-                    className="bg-card border border-border rounded-lg shadow-lg p-2 min-w-48 z-50"
-                    sideOffset={5}
-                  >
-                    <MotionDiv
-                      {...(prefersReducedMotion ? {} : {
-                        initial: { opacity: 0, scale: 0.95, y: -10 },
-                        animate: { opacity: 1, scale: 1, y: 0 },
-                        exit: { opacity: 0, scale: 0.95, y: -10 },
-                        transition: { duration: 0.2 }
-                      })}
-                    >
-                      <DropdownMenu.Item className="flex items-center gap-2 p-3 text-sm hover:bg-accent rounded cursor-pointer min-h-[44px]">
-                        <User className="h-4 w-4" />
-                        Profile
-                      </DropdownMenu.Item>
-                      <DropdownMenu.Separator className="h-px bg-border my-1" />
-                      <DropdownMenu.Item 
-                        className="flex items-center gap-2 p-3 text-sm hover:bg-accent rounded cursor-pointer text-destructive min-h-[44px]"
-                        onClick={handleLogout}
-                      >
-                        <LogOut className="h-4 w-4" />
-                        Logout
-                      </DropdownMenu.Item>
-                    </MotionDiv>
-                  </DropdownMenu.Content>
-                </DropdownMenu.Portal>
-              </DropdownMenu.Root>
-            )}
+        {/* Search Bar (Visual) */}
+        <div className="hidden md:flex items-center max-w-md w-full">
+          <div className="relative w-full group">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground w-4 h-4 group-focus-within:text-primary transition-colors" />
+            <input
+              type="text"
+              placeholder="Search or type a command..."
+              className="w-full h-10 pl-10 pr-4 rounded-full bg-white/50 dark:bg-black/20 border-none focus:ring-2 focus:ring-primary/20 transition-all placeholder:text-muted-foreground/70 text-sm font-medium outline-none"
+            />
           </div>
         </div>
-      </MotionWrapper>
-    </Tooltip.Provider>
+      </div>
+
+      {/* Right Area: Actions & Profile */}
+      <div className="flex items-center gap-2 sm:gap-4">
+        <ThemeToggle />
+
+        <div className="h-8 w-[1px] bg-border/50 hidden sm:block mx-1"></div>
+
+        <NotificationDropdown userPartyId={userPartyId} />
+
+        {user && (
+          <DropdownMenu.Root>
+            <DropdownMenu.Trigger asChild>
+              <button className="flex items-center gap-3 pl-2 sm:pr-4 py-1.5 rounded-full hover:bg-black/5 dark:hover:bg-white/5 transition-colors group outline-none">
+                <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-gradient-to-tr from-teal-500 to-blue-500 p-[2px]">
+                  <div className="w-full h-full rounded-full bg-background flex items-center justify-center overflow-hidden">
+                    {user.picture ? (
+                      <img src={user.picture} alt={user.name || 'User'} className="w-full h-full object-cover" />
+                    ) : (
+                      <span className="font-bold text-xs text-primary">{user.name?.[0] || 'U'}</span>
+                    )}
+                  </div>
+                </div>
+                <div className="hidden sm:flex flex-col items-start">
+                  <span className="text-sm font-semibold leading-none">{user.name?.split(' ')[0]}</span>
+                  <span className="text-[10px] text-muted-foreground font-medium">Admin</span>
+                </div>
+              </button>
+            </DropdownMenu.Trigger>
+            <DropdownMenu.Portal>
+              <DropdownMenu.Content className="z-50 min-w-[200px] bg-card/95 backdrop-blur-xl border border-white/20 shadow-2xl rounded-2xl p-2 animate-in fade-in zoom-in-95 duration-200" align="end" sideOffset={8}>
+                <div className="px-3 py-2 border-b border-border/50 mb-2">
+                  <p className="font-semibold text-sm">{user.name}</p>
+                  <p className="text-xs text-muted-foreground truncate opacity-70">{user.email}</p>
+                </div>
+                <DropdownMenu.Item className="flex items-center gap-2 px-3 py-2 text-sm rounded-xl hover:bg-primary/10 hover:text-primary transition-colors cursor-pointer outline-none">
+                  <Settings size={16} />
+                  Settings
+                </DropdownMenu.Item>
+                <DropdownMenu.Item
+                  className="flex items-center gap-2 px-3 py-2 text-sm rounded-xl hover:bg-destructive/10 hover:text-destructive transition-colors cursor-pointer outline-none text-destructive mt-1"
+                  onClick={() => window.location.href = '/auth/logout'}
+                >
+                  <LogOut size={16} />
+                  Logout
+                </DropdownMenu.Item>
+              </DropdownMenu.Content>
+            </DropdownMenu.Portal>
+          </DropdownMenu.Root>
+        )}
+      </div>
+    </motion.header>
   )
 }
+
