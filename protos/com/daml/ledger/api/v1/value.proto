@@ -1,0 +1,82 @@
+// Ledger API v1 — Value types
+syntax = "proto3";
+package com.daml.ledger.api.v1;
+
+import "google/protobuf/empty.proto";
+
+message Identifier {
+  string package_id = 1;
+  string module_name = 3;
+  string entity_name = 4;
+}
+
+message Value {
+  oneof Sum {
+    Record record = 1;
+    Variant variant = 2;
+    string contract_id = 3;
+    List list = 4;
+    sint64 int64 = 5;
+    string numeric = 6;
+    string text = 8;
+    sfixed64 timestamp = 9;
+    string party = 11;
+    bool bool = 12;
+    google.protobuf.Empty unit = 13;
+    int32 date = 14;
+    Optional optional = 15;
+    Map map = 16;
+    Enum enum_val = 17;
+    GenMap gen_map = 18;
+  }
+}
+
+message Record {
+  Identifier record_id = 1;
+  repeated RecordField fields = 2;
+}
+
+message RecordField {
+  string label = 1;
+  Value value = 2;
+}
+
+message Variant {
+  Identifier variant_id = 1;
+  // Renamed from 'constructor' to avoid JS reserved word conflict.
+  // Wire format uses field number 2, so deserialization is unaffected.
+  string variant_ctor = 2;
+  Value value = 3;
+}
+
+message List {
+  repeated Value elements = 1;
+}
+
+message Optional {
+  Value value = 1;
+}
+
+message Map {
+  repeated MapEntry entries = 1;
+}
+
+message MapEntry {
+  string key = 1;
+  Value value = 2;
+}
+
+message GenMap {
+  repeated GenMapEntry entries = 1;
+}
+
+message GenMapEntry {
+  Value key = 1;
+  Value value = 2;
+}
+
+message Enum {
+  Identifier enum_id = 1;
+  // Renamed from 'constructor' to avoid JS reserved word conflict.
+  string enum_ctor = 2;
+}

@@ -1,0 +1,52 @@
+// Ledger API v1 — Commands
+syntax = "proto3";
+package com.daml.ledger.api.v1;
+
+import "com/daml/ledger/api/v1/value.proto";
+
+message Commands {
+  string ledger_id = 1;
+  string workflow_id = 2;
+  string application_id = 3;
+  string command_id = 4;
+  string party = 5;
+  repeated Command commands = 8;
+  repeated string act_as = 12;
+  repeated string read_as = 13;
+  string submission_id = 14;
+}
+
+message Command {
+  oneof command {
+    CreateCommand create = 1;
+    ExerciseCommand exercise = 2;
+    CreateAndExerciseCommand create_and_exercise = 3;
+    ExerciseByKeyCommand exercise_by_key = 4;
+  }
+}
+
+message CreateCommand {
+  Identifier template_id = 1;
+  Record create_arguments = 2;
+}
+
+message ExerciseCommand {
+  Identifier template_id = 1;
+  string contract_id = 2;
+  string choice = 3;
+  Value choice_argument = 4;
+}
+
+message CreateAndExerciseCommand {
+  Identifier template_id = 1;
+  Record create_arguments = 2;
+  string choice = 3;
+  Value choice_argument = 4;
+}
+
+message ExerciseByKeyCommand {
+  Identifier template_id = 1;
+  Value contract_key = 2;
+  string choice = 3;
+  Value choice_argument = 4;
+}

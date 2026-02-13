@@ -219,7 +219,7 @@ function TransferTokensContent() {
       {/* Professional Page Header */}
       <div className="space-y-2 text-center sm:text-left">
         <h1 className="text-4xl font-bold tracking-tight text-foreground sm:text-5xl bg-clip-text text-transparent bg-gradient-to-r from-teal-400 to-blue-600 dark:from-teal-400 dark:to-blue-400">
-          Transfer Tokens
+          Transfer Fund Tokens
         </h1>
         <p className="text-lg text-muted-foreground leading-relaxed">
           Securely transfer tokens between Party IDs on the Calastone Fund Network.
@@ -424,7 +424,7 @@ function TransferTokensContent() {
               </div>
             ) : (
               <div className="flex items-center justify-center gap-2">
-                Transfer Tokens
+                Transfer Fund Tokens
                 <ArrowRight className="h-5 w-5" />
               </div>
             )}

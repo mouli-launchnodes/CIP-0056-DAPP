@@ -17,13 +17,14 @@
     "daml:clean": "daml clean",
     "daml:codegen": "daml codegen js -o daml-js .daml/dist/cip0056-token-1.0.0.dar",
     "dev:full": "concurrently \"npm run daml:start\" \"npm run dev\"",
-    "setup:daml": "daml build && npm run daml:codegen"
+    "setup:daml": "daml build && npm run daml:codegen",
+    "test:grpc": "npx tsx scripts/test-grpc.ts",
+    "test:grpc:compare": "npx tsx scripts/test-grpc.ts --compare"
   },
   "dependencies": {
     "@auth0/nextjs-auth0": "^4.14.1",
-    "@daml.js/cip0056-token-1.0.0": "file:daml-js/cip0056-token-1.0.0",
-    "@daml/ledger": "^2.10.3",
-    "@daml/types": "^3.4.10",
+    "@grpc/grpc-js": "^1.14.3",
+    "@grpc/proto-loader": "^0.8.0",
     "@hookform/resolvers": "^5.2.2",
     "@prisma/client": "^5.20.0",
     "@radix-ui/react-dialog": "^1.1.15",

@@ -1,0 +1,23 @@
+// Ledger API v1 — Active Contracts Service
+syntax = "proto3";
+package com.daml.ledger.api.v1;
+
+import "com/daml/ledger/api/v1/event.proto";
+import "com/daml/ledger/api/v1/transaction_filter.proto";
+
+message GetActiveContractsRequest {
+  string ledger_id = 1;
+  TransactionFilter filter = 2;
+  bool verbose = 3;
+  string active_at_offset = 4;
+}
+
+message GetActiveContractsResponse {
+  string offset = 1;
+  string workflow_id = 2;
+  repeated CreatedEvent active_contracts = 3;
+}
+
+service ActiveContractsService {
+  rpc GetActiveContracts(GetActiveContractsRequest) returns (stream GetActiveContractsResponse);
+}

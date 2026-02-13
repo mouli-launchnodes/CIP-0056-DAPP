@@ -1,0 +1,25 @@
+// Ledger API v1 — Transaction types
+syntax = "proto3";
+package com.daml.ledger.api.v1;
+
+import "com/daml/ledger/api/v1/event.proto";
+import "google/protobuf/timestamp.proto";
+
+message Transaction {
+  string transaction_id = 1;
+  string command_id = 2;
+  string workflow_id = 3;
+  google.protobuf.Timestamp effective_at = 4;
+  repeated Event events = 5;
+  string offset = 6;
+}
+
+message TransactionTree {
+  string transaction_id = 1;
+  string command_id = 2;
+  string workflow_id = 3;
+  google.protobuf.Timestamp effective_at = 4;
+  string offset = 6;
+  map<string, TreeEvent> events_by_id = 7;
+  repeated string root_event_ids = 8;
+}

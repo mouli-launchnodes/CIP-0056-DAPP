@@ -1,0 +1,56 @@
+// Ledger API v1 — Events
+syntax = "proto3";
+package com.daml.ledger.api.v1;
+
+import "com/daml/ledger/api/v1/value.proto";
+import "google/protobuf/timestamp.proto";
+import "google/protobuf/wrappers.proto";
+
+message Event {
+  oneof event {
+    CreatedEvent created = 1;
+    ArchivedEvent archived = 3;
+  }
+}
+
+message CreatedEvent {
+  string event_id = 1;
+  string contract_id = 2;
+  Identifier template_id = 3;
+  Record create_arguments = 4;
+  repeated string witness_parties = 5;
+  google.protobuf.StringValue agreement_text = 6;
+  Value contract_key = 7;
+  repeated string signatories = 8;
+  repeated string observers = 9;
+  google.protobuf.Timestamp created_at = 14;
+  google.protobuf.StringValue package_name = 15;
+}
+
+message ArchivedEvent {
+  string event_id = 1;
+  string contract_id = 2;
+  Identifier template_id = 3;
+  repeated string witness_parties = 4;
+}
+
+message ExercisedEvent {
+  string event_id = 1;
+  string contract_id = 2;
+  Identifier template_id = 3;
+  string choice = 5;
+  Value choice_argument = 6;
+  repeated string acting_parties = 7;
+  bool consuming = 8;
+  repeated string witness_parties = 10;
+  repeated string child_event_ids = 11;
+  Value exercise_result = 12;
+  Identifier interface_id = 13;
+}
+
+message TreeEvent {
+  oneof kind {
+    CreatedEvent created = 1;
+    ExercisedEvent exercised = 2;
+  }
+}

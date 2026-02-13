@@ -1,0 +1,79 @@
+// Ledger API v1 — Transaction Service
+syntax = "proto3";
+package com.daml.ledger.api.v1;
+
+import "com/daml/ledger/api/v1/transaction.proto";
+import "com/daml/ledger/api/v1/transaction_filter.proto";
+
+message LedgerOffset {
+  oneof value {
+    string absolute = 1;
+    LedgerBoundary boundary = 2;
+  }
+  enum LedgerBoundary {
+    LEDGER_BEGIN = 0;
+    LEDGER_END = 1;
+  }
+}
+
+message GetTransactionsRequest {
+  string ledger_id = 1;
+  LedgerOffset begin = 2;
+  LedgerOffset end = 3;
+  TransactionFilter filter = 4;
+  bool verbose = 5;
+}
+
+message GetTransactionsResponse {
+  repeated Transaction transactions = 1;
+}
+
+message GetTransactionTreesResponse {
+  repeated TransactionTree transactions = 1;
+}
+
+message GetTransactionByIdRequest {
+  string ledger_id = 1;
+  string transaction_id = 2;
+  repeated string requesting_parties = 3;
+}
+
+message GetTransactionResponse {
+  TransactionTree transaction = 1;
+}
+
+message GetFlatTransactionResponse {
+  Transaction transaction = 1;
+}
+
+message GetTransactionByEventIdRequest {
+  string ledger_id = 1;
+  string event_id = 2;
+  repeated string requesting_parties = 3;
+}
+
+message GetLedgerEndRequest {
+  string ledger_id = 1;
+}
+
+message GetLedgerEndResponse {
+  LedgerOffset offset = 1;
+}
+
+message GetLatestPrunedOffsetsRequest {}
+
+message GetLatestPrunedOffsetsResponse {
+  LedgerOffset participant_pruned_up_to_inclusive = 1;
+  LedgerOffset all_divulged_contracts_pruned_up_to_inclusive = 2;
+}
+
+service TransactionService {
+  rpc GetTransactions(GetTransactionsRequest) returns (stream GetTransactionsResponse);
+  rpc GetTransactionTrees(GetTransactionsRequest) returns (stream GetTransactionTreesResponse);
+  rpc GetTransactionById(GetTransactionByIdRequest) returns (GetTransactionResponse);
+  rpc GetFlatTransactionById(GetTransactionByIdRequest) returns (GetFlatTransactionResponse);
+  rpc GetTransactionByEventId(GetTransactionByEventIdRequest) returns (GetTransactionResponse);
+  rpc GetFlatTransactionByEventId(GetTransactionByEventIdRequest) returns (GetFlatTransactionResponse);
+  rpc GetLedgerEnd(GetLedgerEndRequest) returns (GetLedgerEndResponse);
+  rpc GetLatestPrunedOffsets(GetLatestPrunedOffsetsRequest) returns (GetLatestPrunedOffsetsResponse);
+}

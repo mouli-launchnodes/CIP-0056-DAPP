@@ -1,7 +1,8 @@
 // Canton Network Party Allocation Service
-// Implements the proper flow: Auth0 login -> Canton OIDC token -> Party Allocation
+// Uses gRPC Ledger API v1 for party management (no HTTP JSON API dependency)
 
 import { cantonAuth } from './canton-auth'
+import { getGrpcClient } from './grpc-ledger-client'
 
 interface PartyAllocationResult {
   partyId: string
@@ -22,17 +23,11 @@ class CantonPartyService {
   // Cache for party mappings (Auth0 user ID -> Canton Party ID)
   private partyCache: Map<string, PartyAllocationResult> = new Map()
 
-  // Canton Participant Admin API URL (for party allocation)
+  // Canton Participant Admin API URL (for OIDC-authenticated party allocation)
   private participantApiUrl: string
 
-  // DAML JSON API URL (for ledger operations)
-  private jsonApiUrl: string
-
   private constructor() {
-    // Canton Participant Admin API (typically on port 5002 for admin operations)
     this.participantApiUrl = process.env.CANTON_PARTICIPANT_API_URL || 'http://localhost:5002'
-    // DAML JSON API (for ledger queries and operations)
-    this.jsonApiUrl = process.env.DAML_LEDGER_HTTP_URL || 'http://localhost:7575'
   }
 
   public static getInstance(): CantonPartyService {
@@ -67,8 +62,8 @@ class CantonPartyService {
       const cantonToken = await cantonAuth.getAdminToken()
 
       if (!cantonToken) {
-        console.log('Could not obtain Canton OIDC token, using DAML JSON API fallback')
-        return await this.allocatePartyViaJsonApi(auth0UserId, displayName)
+        console.log('Could not obtain Canton OIDC token, using gRPC fallback')
+        return await this.allocatePartyViaGrpc(auth0UserId, displayName)
       }
 
       // Step 2: Try Canton Participant Admin API for party allocation
@@ -82,9 +77,9 @@ class CantonPartyService {
     } catch (error) {
       console.error('Canton party allocation failed:', error)
 
-      // Fallback to DAML JSON API
-      console.log('Falling back to DAML JSON API for party allocation')
-      return await this.allocatePartyViaJsonApi(auth0UserId, displayName)
+      // Fallback to gRPC
+      console.log('Falling back to gRPC for party allocation')
+      return await this.allocatePartyViaGrpc(auth0UserId, displayName)
     }
   }
 
@@ -96,13 +91,12 @@ class CantonPartyService {
     displayName: string,
     cantonToken: string
   ): Promise<PartyAllocationResult> {
-    // Create a party hint from Auth0 user ID (sanitize for Canton)
     const partyHint = this.createPartyHint(auth0UserId)
 
     console.log(`Attempting Canton party allocation with hint: ${partyHint}`)
 
-    // Step 2a: First, check if party already exists
-    const existingParty = await this.findExistingParty(partyHint, cantonToken)
+    // Check if party already exists
+    const existingParty = await this.findExistingPartyCanton(partyHint, cantonToken)
 
     if (existingParty) {
       console.log(`Found existing party: ${existingParty.identifier}`)
@@ -114,10 +108,10 @@ class CantonPartyService {
       }
     }
 
-    // Step 2b: Create new party
+    // Create new party
     console.log('No existing party found, creating new party...')
 
-    const newParty = await this.createParty(partyHint, displayName, cantonToken)
+    const newParty = await this.createPartyCanton(partyHint, displayName, cantonToken)
 
     return {
       partyId: newParty.identifier,
@@ -130,12 +124,11 @@ class CantonPartyService {
   /**
    * Find existing party by hint via Canton Participant Admin API
    */
-  private async findExistingParty(
+  private async findExistingPartyCanton(
     partyHint: string,
     cantonToken: string
   ): Promise<CantonPartyResponse | null> {
     try {
-      // Query Canton Participant Admin API for parties
       const response = await fetch(`${this.participantApiUrl}/v2/parties`, {
         method: 'GET',
         headers: {
@@ -145,14 +138,12 @@ class CantonPartyService {
       })
 
       if (!response.ok) {
-        // If admin API is not available, try JSON API
-        console.log('Participant Admin API not available, trying JSON API...')
-        return await this.findExactPartyMatch(partyHint)
+        console.log('Participant Admin API not available, trying gRPC...')
+        return await this.findExactPartyMatchGrpc(partyHint)
       }
 
       const parties: CantonPartyResponse[] = await response.json()
 
-      // Find party where identifier starts with our hint (exact match)
       const matchingParty = parties.find(p => {
         const partyPrefix = p.identifier.split('::')[0]
         return partyPrefix === partyHint
@@ -162,21 +153,19 @@ class CantonPartyService {
 
     } catch (error) {
       console.log('Error querying Canton parties:', error)
-      return await this.findExactPartyMatch(partyHint)
+      return await this.findExactPartyMatchGrpc(partyHint)
     }
   }
 
-
   /**
-   * Create new party via Canton Participant Admin API
+   * Create new party via Canton Participant Admin API, falling back to gRPC
    */
-  private async createParty(
+  private async createPartyCanton(
     partyHint: string,
     displayName: string,
     cantonToken: string
   ): Promise<CantonPartyResponse> {
     try {
-      // Try Canton Participant Admin API first
       const response = await fetch(`${this.participantApiUrl}/v2/parties`, {
         method: 'POST',
         headers: {
@@ -195,60 +184,41 @@ class CantonPartyService {
         return newParty
       }
 
-      // Fall back to JSON API party allocation
-      console.log('Canton Admin API party creation failed, trying JSON API...')
-      return await this.createPartyViaJsonApi(partyHint, displayName)
+      console.log('Canton Admin API party creation failed, trying gRPC...')
+      return await this.createPartyViaGrpcDirect(partyHint, displayName)
 
     } catch (error) {
       console.log('Error creating party via Canton API:', error)
-      return await this.createPartyViaJsonApi(partyHint, displayName)
+      return await this.createPartyViaGrpcDirect(partyHint, displayName)
     }
   }
 
   /**
-   * Create party via DAML JSON API (allocate-party endpoint)
+   * Create party directly via gRPC
    */
-  private async createPartyViaJsonApi(
+  private async createPartyViaGrpcDirect(
     partyHint: string,
     displayName: string
   ): Promise<CantonPartyResponse> {
-    const adminJwt = this.createAdminJwt()
-
-    const response = await fetch(`${this.jsonApiUrl}/v1/parties/allocate`, {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${adminJwt}`,
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({
-        identifierHint: partyHint,
-        displayName: displayName
-      })
-    })
-
-    if (!response.ok) {
-      const errorText = await response.text()
-      throw new Error(`Failed to allocate party: ${errorText}`)
-    }
-
-    const result = await response.json()
+    const grpc = getGrpcClient()
+    const result = await grpc.allocateParty(partyHint, displayName)
 
     return {
-      identifier: result.result?.identifier || result.identifier,
-      displayName: result.result?.displayName || displayName,
+      identifier: result.party,
+      displayName: result.displayName,
       isLocal: true
     }
   }
 
   /**
-   * Allocate party using DAML JSON API
-   * This properly creates unique parties for each Auth0 user
+   * Allocate party using gRPC Ledger API
+   * Creates unique parties for each Auth0 user
    */
-  private async allocatePartyViaJsonApi(
+  private async allocatePartyViaGrpc(
     auth0UserId: string,
     displayName: string
   ): Promise<PartyAllocationResult> {
-    console.log('Using DAML JSON API for party allocation')
+    console.log('Using gRPC for party allocation')
     console.log(`Auth0 User ID: ${auth0UserId}`)
 
     const partyHint = this.createPartyHint(auth0UserId)
@@ -256,7 +226,7 @@ class CantonPartyService {
 
     try {
       // First, try to find an existing party that EXACTLY matches this user's hint
-      const existingParty = await this.findExactPartyMatch(partyHint)
+      const existingParty = await this.findExactPartyMatchGrpc(partyHint)
 
       if (existingParty) {
         console.log(`Found existing party for this user: ${existingParty.identifier}`)
@@ -272,7 +242,7 @@ class CantonPartyService {
 
       // No existing party found - allocate a NEW party for this user
       console.log(`No existing party found for ${partyHint}, allocating new party...`)
-      const newParty = await this.createPartyViaJsonApi(partyHint, displayName)
+      const newParty = await this.createPartyViaGrpcDirect(partyHint, displayName)
 
       const result: PartyAllocationResult = {
         partyId: newParty.identifier,
@@ -286,71 +256,49 @@ class CantonPartyService {
       return result
 
     } catch (error) {
-      console.error('DAML JSON API party allocation failed:', error)
+      console.error('gRPC party allocation failed:', error)
       throw new Error(`Failed to allocate party: ${error instanceof Error ? error.message : 'Unknown error'}`)
     }
   }
 
   /**
-   * Find a party that exactly matches the given hint (starts with the hint)
+   * Find a party that exactly matches the given hint via gRPC
    */
-  private async findExactPartyMatch(partyHint: string): Promise<CantonPartyResponse | null> {
+  private async findExactPartyMatchGrpc(partyHint: string): Promise<CantonPartyResponse | null> {
     try {
-      const adminJwt = this.createAdminJwt()
-
-      const response = await fetch(`${this.jsonApiUrl}/v1/parties`, {
-        method: 'GET',
-        headers: {
-          'Authorization': `Bearer ${adminJwt}`,
-          'Content-Type': 'application/json'
-        }
-      })
-
-      if (!response.ok) {
-        console.log('Failed to fetch parties:', response.status)
-        return null
-      }
-
-      const result = await response.json()
-      const parties: CantonPartyResponse[] = result.result || []
+      const grpc = getGrpcClient()
+      const parties = await grpc.listKnownParties()
 
       console.log(`Searching for party with hint '${partyHint}' among ${parties.length} parties`)
 
-      // Find party where identifier STARTS with our hint (exact match)
-      // Party identifiers are in format: "hint::namespace"
       const matchingParty = parties.find(p => {
-        const partyPrefix = p.identifier.split('::')[0]
+        const partyPrefix = p.party.split('::')[0]
         return partyPrefix === partyHint
       })
 
       if (matchingParty) {
-        console.log(`Found exact match: ${matchingParty.identifier}`)
-      } else {
-        console.log(`No exact match found for hint: ${partyHint}`)
+        console.log(`Found exact match: ${matchingParty.party}`)
+        return {
+          identifier: matchingParty.party,
+          displayName: matchingParty.displayName,
+          isLocal: matchingParty.isLocal
+        }
       }
 
-      return matchingParty || null
+      console.log(`No exact match found for hint: ${partyHint}`)
+      return null
 
     } catch (error) {
-      console.error('Error finding exact party match:', error)
+      console.error('Error finding exact party match via gRPC:', error)
       return null
     }
   }
-
 
   /**
    * Create a party hint from Auth0 user ID
    * Preserves the Auth0 provider prefix (e.g., google-oauth2) for uniqueness
    */
   private createPartyHint(auth0UserId: string): string {
-    // Auth0 user IDs come in formats like:
-    // - "google-oauth2|123456789" (Google login)
-    // - "auth0|123456789" (Auth0 database)
-    // - "github|123456789" (GitHub login)
-    //
-    // We replace | with _ to make it valid for Canton party hints
-    // This preserves the provider info for uniqueness
-
     const sanitized = auth0UserId
       .replace(/\|/g, '_')  // Replace | with _
       .replace(/[^a-zA-Z0-9_-]/g, '_')  // Replace any other invalid chars
@@ -358,35 +306,6 @@ class CantonPartyService {
 
     console.log(`Created party hint: ${sanitized} from Auth0 ID: ${auth0UserId}`)
     return sanitized
-  }
-
-  /**
-   * Create admin JWT for DAML JSON API
-   */
-  private createAdminJwt(): string {
-    const header = {
-      "alg": "HS256",
-      "typ": "JWT"
-    }
-
-    const payload = {
-      "aud": ["daml-ledger-api"],
-      "sub": "admin",
-      "exp": Math.floor(Date.now() / 1000) + (60 * 60 * 24),
-      "iat": Math.floor(Date.now() / 1000),
-      "ledgerId": "sandbox",
-      "participantId": "sandbox-participant",
-      "applicationId": "canton-tokenization-demo",
-      "actAs": ["admin"],
-      "readAs": ["admin"],
-      "admin": true
-    }
-
-    const encodedHeader = Buffer.from(JSON.stringify(header)).toString('base64url')
-    const encodedPayload = Buffer.from(JSON.stringify(payload)).toString('base64url')
-    const signature = Buffer.from('local-dev-signature').toString('base64url')
-
-    return `${encodedHeader}.${encodedPayload}.${signature}`
   }
 
   /**

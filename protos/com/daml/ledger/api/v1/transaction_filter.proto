@@ -1,0 +1,22 @@
+// Ledger API v1 — Transaction Filters
+syntax = "proto3";
+package com.daml.ledger.api.v1;
+
+import "com/daml/ledger/api/v1/value.proto";
+
+message TransactionFilter {
+  map<string, Filters> filters_by_party = 1;
+}
+
+message Filters {
+  InclusiveFilters inclusive = 1;
+}
+
+message InclusiveFilters {
+  repeated TemplateFilter template_filters = 3;
+}
+
+message TemplateFilter {
+  Identifier template_id = 1;
+  bool include_created_event_blob = 2;
+}

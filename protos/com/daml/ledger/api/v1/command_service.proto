@@ -1,0 +1,33 @@
+// Ledger API v1 — Command Service
+syntax = "proto3";
+package com.daml.ledger.api.v1;
+
+import "com/daml/ledger/api/v1/commands.proto";
+import "com/daml/ledger/api/v1/transaction.proto";
+import "google/protobuf/empty.proto";
+
+message SubmitAndWaitRequest {
+  Commands commands = 1;
+}
+
+message SubmitAndWaitForTransactionResponse {
+  Transaction transaction = 1;
+  string completion_offset = 2;
+}
+
+message SubmitAndWaitForTransactionIdResponse {
+  string transaction_id = 1;
+  string completion_offset = 2;
+}
+
+message SubmitAndWaitForTransactionTreeResponse {
+  TransactionTree transaction = 1;
+  string completion_offset = 2;
+}
+
+service CommandService {
+  rpc SubmitAndWait(SubmitAndWaitRequest) returns (google.protobuf.Empty);
+  rpc SubmitAndWaitForTransaction(SubmitAndWaitRequest) returns (SubmitAndWaitForTransactionResponse);
+  rpc SubmitAndWaitForTransactionId(SubmitAndWaitRequest) returns (SubmitAndWaitForTransactionIdResponse);
+  rpc SubmitAndWaitForTransactionTree(SubmitAndWaitRequest) returns (SubmitAndWaitForTransactionTreeResponse);
+}

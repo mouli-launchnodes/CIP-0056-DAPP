@@ -1,0 +1,60 @@
+// Ledger API v1 — Party Management Service (Admin)
+syntax = "proto3";
+package com.daml.ledger.api.v1.admin;
+
+message ObjectMeta {
+  string resource_version = 1;
+  map<string, string> annotations = 2;
+}
+
+message PartyDetails {
+  string party = 1;
+  string display_name = 2;
+  bool is_local = 3;
+  ObjectMeta local_metadata = 4;
+  string identity_provider_id = 5;
+}
+
+message AllocatePartyRequest {
+  string party_id_hint = 1;
+  string display_name = 2;
+  ObjectMeta local_metadata = 3;
+  string identity_provider_id = 4;
+}
+
+message AllocatePartyResponse {
+  PartyDetails party_details = 1;
+}
+
+message GetPartiesRequest {
+  repeated string parties = 1;
+  string identity_provider_id = 2;
+}
+
+message GetPartiesResponse {
+  repeated PartyDetails party_details = 1;
+}
+
+message ListKnownPartiesRequest {
+  string identity_provider_id = 1;
+  string page_token = 2;
+  int32 page_size = 3;
+}
+
+message ListKnownPartiesResponse {
+  repeated PartyDetails party_details = 1;
+  string next_page_token = 2;
+}
+
+message GetParticipantIdRequest {}
+
+message GetParticipantIdResponse {
+  string participant_id = 1;
+}
+
+service PartyManagementService {
+  rpc AllocateParty(AllocatePartyRequest) returns (AllocatePartyResponse);
+  rpc GetParties(GetPartiesRequest) returns (GetPartiesResponse);
+  rpc ListKnownParties(ListKnownPartiesRequest) returns (ListKnownPartiesResponse);
+  rpc GetParticipantId(GetParticipantIdRequest) returns (GetParticipantIdResponse);
+}

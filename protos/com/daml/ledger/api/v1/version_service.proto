@@ -1,0 +1,20 @@
+// Ledger API v1 — Version Service
+syntax = "proto3";
+package com.daml.ledger.api.v1;
+
+message GetLedgerApiVersionRequest {
+  string ledger_id = 1;
+}
+
+message FeaturesDescriptor {
+  // Simplified — we only need the version string
+}
+
+message GetLedgerApiVersionResponse {
+  string version = 1;
+  FeaturesDescriptor features = 2;
+}
+
+service VersionService {
+  rpc GetLedgerApiVersion(GetLedgerApiVersionRequest) returns (GetLedgerApiVersionResponse);
+}
