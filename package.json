@@ -19,7 +19,12 @@
     "dev:full": "concurrently \"npm run daml:start\" \"npm run dev\"",
     "setup:daml": "daml build && npm run daml:codegen",
     "test:grpc": "npx tsx scripts/test-grpc.ts",
-    "test:grpc:compare": "npx tsx scripts/test-grpc.ts --compare"
+    "test:grpc:compare": "npx tsx scripts/test-grpc.ts --compare",
+    "canton:port-forward": "kubectl port-forward -n validator svc/participant 5001:5001 --context gke_ln-development_us-central1-c_canton-cluster",
+    "canton:env:dev": "node scripts/switch-env.mjs dev",
+    "canton:env:sandbox": "node scripts/switch-env.mjs sandbox",
+    "canton:discover-packages": "grpcurl -plaintext localhost:5001 com.daml.ledger.api.v2.admin.PackageManagementService/ListKnownPackages 2>/dev/null | grep -A2 cip0056 || echo 'Port-forward not active or no matching packages. Run: npm run canton:port-forward'",
+    "canton:check": "grpcurl -plaintext localhost:${CANTON_GRPC_PORT:-5001} list 2>/dev/null | head -5 || echo 'Cannot reach Canton. Is port-forward running?'"
   },
   "dependencies": {
     "@auth0/nextjs-auth0": "^4.14.1",

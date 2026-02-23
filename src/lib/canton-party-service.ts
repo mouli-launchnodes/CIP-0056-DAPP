@@ -38,14 +38,12 @@ class CantonPartyService {
   }
 
   /**
-   * Allocate or retrieve a party for a given Auth0 user
+   * Allocate or retrieve a party for a given Auth0 user.
    *
-   * Flow:
-   * 1. Get Canton OIDC token (client_credentials grant)
-   * 2. Check if party with Auth0 ID hint already exists
-   * 3. If exists, return existing party
-   * 4. If not, create new party with Auth0 ID as hint
-   * 5. Return Party ID
+   * Fast-path: try gRPC AllocateParty first.
+   *   - If it succeeds → new party created.
+   *   - If it fails with "already exists" → extract party ID from error.
+   *   - Only fall back to listing if extraction fails.
    */
   async allocateParty(auth0UserId: string, displayName: string): Promise<PartyAllocationResult> {
     console.log(`Allocating party for Auth0 user: ${auth0UserId}`)
@@ -57,29 +55,26 @@ class CantonPartyService {
       return cached
     }
 
-    try {
-      // Step 1: Get Canton OIDC token
-      const cantonToken = await cantonAuth.getAdminToken()
+    const partyHint = this.createPartyHint(auth0UserId)
 
-      if (!cantonToken) {
-        console.log('Could not obtain Canton OIDC token, using gRPC fallback')
-        return await this.allocatePartyViaGrpc(auth0UserId, displayName)
+    try {
+      // Fast path: try to create the party directly via gRPC
+      const newParty = await this.createPartyViaGrpcDirect(partyHint, displayName)
+      const result: PartyAllocationResult = {
+        partyId: newParty.identifier,
+        displayName: newParty.displayName || displayName,
+        isNewParty: !newParty.isLocal, // isLocal=true from "already exists" handler
+        allocatedAt: new Date().toISOString()
       }
 
-      // Step 2: Try Canton Participant Admin API for party allocation
-      const result = await this.allocatePartyViaCanton(auth0UserId, displayName, cantonToken)
+      // Auto-grant service account actAs/readAs rights for this party
+      await this.grantServiceAccountRights(newParty.identifier)
 
-      // Cache the result
       this.partyCache.set(auth0UserId, result)
-
       return result
-
     } catch (error) {
-      console.error('Canton party allocation failed:', error)
-
-      // Fallback to gRPC
-      console.log('Falling back to gRPC for party allocation')
-      return await this.allocatePartyViaGrpc(auth0UserId, displayName)
+      console.error('Party allocation failed:', error)
+      throw new Error(`Failed to allocate party: ${error instanceof Error ? error.message : 'Unknown error'}`)
     }
   }
 
@@ -195,18 +190,36 @@ class CantonPartyService {
 
   /**
    * Create party directly via gRPC
+   * If the party already exists (INVALID_ARGUMENT), extract the ID and return it
    */
   private async createPartyViaGrpcDirect(
     partyHint: string,
     displayName: string
   ): Promise<CantonPartyResponse> {
     const grpc = getGrpcClient()
-    const result = await grpc.allocateParty(partyHint, displayName)
-
-    return {
-      identifier: result.party,
-      displayName: result.displayName,
-      isLocal: true
+    try {
+      const result = await grpc.allocateParty(partyHint, displayName)
+      return {
+        identifier: result.party,
+        displayName: result.displayName,
+        isLocal: true
+      }
+    } catch (error: any) {
+      const msg = error?.message || ''
+      // Canton returns "Party already exists: party <id> is already allocated"
+      if (msg.includes('already exists') || msg.includes('ALREADY_EXISTS')) {
+        // Fast: extract party ID directly from error message
+        const match = msg.match(/party\s+([\w.:_-]+::\w+)/)
+        if (match) {
+          console.log(`Party already exists, extracted ID: ${match[1]}`)
+          return { identifier: match[1], displayName: partyHint, isLocal: true }
+        }
+        // Slow fallback: search known parties
+        console.log(`Party exists but could not extract ID, searching...`)
+        const existing = await this.findExactPartyMatchGrpc(partyHint)
+        if (existing) return existing
+      }
+      throw error
     }
   }
 
@@ -262,7 +275,8 @@ class CantonPartyService {
   }
 
   /**
-   * Find a party that exactly matches the given hint via gRPC
+   * Find a party that exactly matches the given hint via gRPC.
+   * Searches through listKnownParties (may be paginated) for a prefix match.
    */
   private async findExactPartyMatchGrpc(partyHint: string): Promise<CantonPartyResponse | null> {
     try {
@@ -280,7 +294,7 @@ class CantonPartyService {
         console.log(`Found exact match: ${matchingParty.party}`)
         return {
           identifier: matchingParty.party,
-          displayName: matchingParty.displayName,
+          displayName: matchingParty.party.split('::')[0],
           isLocal: matchingParty.isLocal
         }
       }
@@ -306,6 +320,26 @@ class CantonPartyService {
 
     console.log(`Created party hint: ${sanitized} from Auth0 ID: ${auth0UserId}`)
     return sanitized
+  }
+
+  /**
+   * Auto-grant the OIDC service account can_act_as and can_read_as for a party.
+   * The service account userId is derived from CANTON_USER_ID env var.
+   */
+  private async grantServiceAccountRights(partyId: string): Promise<void> {
+    const serviceUserId = process.env.CANTON_USER_ID
+    if (!serviceUserId) {
+      console.log('CANTON_USER_ID not set — skipping auto-grant (sandbox mode)')
+      return
+    }
+    try {
+      const grpc = getGrpcClient()
+      await grpc.grantUserRights(serviceUserId, partyId)
+      console.log(`Auto-granted service account rights for party ${partyId.slice(0, 40)}...`)
+    } catch (error: any) {
+      // Don't fail onboarding if rights grant fails (rights may already exist)
+      console.warn(`Failed to auto-grant rights for party ${partyId.slice(0, 40)}...:`, error?.message || error)
+    }
   }
 
   /**

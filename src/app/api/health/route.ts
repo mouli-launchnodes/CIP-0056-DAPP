@@ -29,7 +29,7 @@ export async function GET(request: Request) {
       grpcHost: process.env.CANTON_GRPC_HOST || 'localhost',
       grpcPort: process.env.CANTON_GRPC_PORT || '6865',
       jsonApiUrl: process.env.DAML_LEDGER_HTTP_URL || process.env.DAML_JSON_API_URL || 'http://localhost:7575',
-      authMode: process.env.SANDBOX_AUTH_MODE || 'unsafe',
+      authMode: process.env.CANTON_AUTH_MODE || 'unsafe',
     },
     timestamp: new Date().toISOString(),
   }

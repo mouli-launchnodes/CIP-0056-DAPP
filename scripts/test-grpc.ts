@@ -231,7 +231,7 @@ async function main() {
     const parties = await grpc.listKnownParties();
     pass(`Found ${parties.length} known parties`);
     for (const p of parties) {
-      console.log(`    - ${p.party} ("${p.displayName}", local=${p.isLocal})`);
+      console.log(`    - ${p.party} (local=${p.isLocal})`);
     }
   } catch (err) {
     fail('ListKnownParties', err);

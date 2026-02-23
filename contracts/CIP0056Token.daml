@@ -1,9 +1,12 @@
 -- CIP0056 Token Standard Implementation for Canton Network
 -- Real DAML implementation with proper party management and token operations
+-- LF 2.x compatible (no contract keys — IDs passed explicitly)
+-- Implements Splice.Api.Token.HoldingV1 so holdings are visible in Canton ecosystem apps
 
 module CIP0056Token where
 
-import Daml.Script
+import Splice.Api.Token.HoldingV1 qualified as HoldingV1
+import Splice.Api.Token.MetadataV1 (emptyMetadata)
 
 -- Token metadata following CIP0056 standard
 template TokenMetadata
@@ -17,9 +20,6 @@ template TokenMetadata
     description : Text
   where
     signatory issuer
-    
-    key (issuer, tokenName) : (Party, Text)
-    maintainer key._1
 
     choice UpdateTotalSupply : ContractId TokenMetadata
       with
@@ -38,10 +38,17 @@ template TokenHolding
   where
     signatory issuer
     observer owner
-    
-    key (issuer, owner, tokenName) : (Party, Party, Text)
-    maintainer key._1
-    
+
+    interface instance HoldingV1.Holding for TokenHolding where
+      view = HoldingV1.HoldingView with
+        owner = owner
+        instrumentId = HoldingV1.InstrumentId with
+          admin = issuer
+          id = tokenName
+        amount = amount
+        lock = None
+        meta = emptyMetadata
+
     choice ProposeTransfer : ContractId TransferProposal
       with
         newOwner : Party
@@ -51,11 +58,8 @@ template TokenHolding
         assertMsg "Insufficient balance" (transferAmount <= amount)
         assertMsg "Transfer amount must be positive" (transferAmount > 0.0)
 
-        -- Archive the original holding (lock the tokens in the proposal)
-        -- This prevents multiple proposals from the same holding
         let senderRemaining = amount - transferAmount
 
-        -- Create the proposal with locked amounts (no stale holdingId reference)
         create TransferProposal with
           issuer = issuer
           currentOwner = owner
@@ -63,7 +67,7 @@ template TokenHolding
           tokenName = tokenName
           transferAmount = transferAmount
           senderRemainingAmount = senderRemaining
-    
+
     choice Burn : Optional (ContractId TokenHolding)
       with
         burnAmount : Decimal
@@ -71,32 +75,28 @@ template TokenHolding
       do
         assertMsg "Insufficient balance" (burnAmount <= amount)
         assertMsg "Burn amount must be positive" (burnAmount > 0.0)
-        
-        -- Update metadata to reduce total supply (owner can't do key lookups, so issuer must handle this)
-        -- For now, just handle the holding update
-        
-        -- Update holding or archive if fully burned
+
         if burnAmount == amount
-        then return None -- Contract is archived, fully burned
+        then return None
         else do
           remainingHolding <- create this with amount = amount - burnAmount
           return (Some remainingHolding)
-    
+
     choice IssuerBurn : Optional (ContractId TokenHolding)
       with
         burnAmount : Decimal
+        metadataCid : ContractId TokenMetadata
       controller issuer
       do
         assertMsg "Insufficient balance" (burnAmount <= amount)
         assertMsg "Burn amount must be positive" (burnAmount > 0.0)
-        
-        -- Update metadata to reduce total supply (issuer can do key lookups)
-        (metadataId, metadata) <- fetchByKey @TokenMetadata (issuer, tokenName)
-        exercise metadataId UpdateTotalSupply with newSupply = metadata.totalSupply - burnAmount
-        
-        -- Update holding or archive if fully burned
+
+        -- Update metadata to reduce total supply
+        metadata <- fetch metadataCid
+        exercise metadataCid UpdateTotalSupply with newSupply = metadata.totalSupply - burnAmount
+
         if burnAmount == amount
-        then return None -- Contract is archived
+        then return None
         else do
           remainingHolding <- create this with amount = amount - burnAmount
           return (Some remainingHolding)
@@ -110,24 +110,21 @@ template TokenHolding
       do
         assertMsg "Insufficient balance" (transferAmount <= amount)
         assertMsg "Transfer amount must be positive" (transferAmount > 0.0)
-        
-        -- Create new holding for recipient
+
         newHolding <- create TokenHolding with
           issuer = issuer
           owner = newOwner
           tokenName = tokenName
           amount = transferAmount
-        
-        -- Create remaining holding for sender if partial transfer
+
         if transferAmount == amount
-        then return (newHolding, None)  -- Full transfer, no remaining balance
+        then return (newHolding, None)
         else do
-          -- Partial transfer, create remaining holding for original owner
           remainingHolding <- create this with amount = amount - transferAmount
           return (newHolding, Some remainingHolding)
 
 -- Transfer proposal template for two-party transfers
--- Tokens are now locked in the proposal itself (no holdingId reference to stale contract)
+-- Tokens are locked in the proposal itself (no stale holdingId reference)
 template TransferProposal
   with
     issuer : Party
@@ -135,37 +132,35 @@ template TransferProposal
     newOwner : Party
     tokenName : Text
     transferAmount : Decimal
-    senderRemainingAmount : Decimal  -- Remaining balance locked for sender
+    senderRemainingAmount : Decimal
   where
     signatory issuer
     observer currentOwner, newOwner
 
     choice AcceptTransfer : (ContractId TokenHolding, Optional (ContractId TokenHolding))
+      with
+        existingRecipientHoldingCid : Optional (ContractId TokenHolding)
+        existingSenderHoldingCid : Optional (ContractId TokenHolding)
       controller newOwner
       do
-        -- Check if recipient already has a holding for this token
-        existingRecipientHolding <- lookupByKey @TokenHolding (issuer, newOwner, tokenName)
-        newHolding <- case existingRecipientHolding of
+        -- Handle recipient holding: merge if existing, create if new
+        newHolding <- case existingRecipientHoldingCid of
           None ->
-            -- No existing holding, create new one
             create TokenHolding with
               issuer = issuer
               owner = newOwner
               tokenName = tokenName
               amount = transferAmount
           Some existingId -> do
-            -- Merge with existing holding
             existing <- fetch existingId
             archive existingId
             create existing with amount = existing.amount + transferAmount
 
-        -- Check if sender already has a holding (shouldn't happen normally, but handle it)
         if senderRemainingAmount == 0.0
-        then return (newHolding, None)  -- Full transfer, no remaining balance
+        then return (newHolding, None)
         else do
-          -- Partial transfer, check if sender has existing holding to merge with
-          existingSenderHolding <- lookupByKey @TokenHolding (issuer, currentOwner, tokenName)
-          remainingHolding <- case existingSenderHolding of
+          -- Handle sender remaining: merge if existing, create if new
+          remainingHolding <- case existingSenderHoldingCid of
             None ->
               create TokenHolding with
                 issuer = issuer
@@ -179,13 +174,12 @@ template TransferProposal
           return (newHolding, Some remainingHolding)
 
     choice RejectTransfer : ContractId TokenHolding
+      with
+        existingSenderHoldingCid : Optional (ContractId TokenHolding)
       controller newOwner
       do
-        -- Return all tokens (transfer amount + remaining) back to sender
         let totalReturn = transferAmount + senderRemainingAmount
-        -- Check if sender already has a holding for this token (merge if exists)
-        existingSenderHolding <- lookupByKey @TokenHolding (issuer, currentOwner, tokenName)
-        case existingSenderHolding of
+        case existingSenderHoldingCid of
           None ->
             create TokenHolding with
               issuer = issuer
@@ -206,19 +200,21 @@ template MintRequest
     mintAmount : Decimal
   where
     signatory issuer
-    
+
     choice ExecuteMint : ContractId TokenHolding
+      with
+        metadataCid : ContractId TokenMetadata
+        existingHoldingCid : Optional (ContractId TokenHolding)
       controller issuer
       do
         assertMsg "Mint amount must be positive" (mintAmount > 0.0)
-        
+
         -- Update metadata to increase total supply
-        (metadataId, metadata) <- fetchByKey @TokenMetadata (issuer, tokenName)
-        exercise metadataId UpdateTotalSupply with newSupply = metadata.totalSupply + mintAmount
-        
-        -- Create or update recipient's holding
-        optionalHolding <- lookupByKey @TokenHolding (issuer, recipient, tokenName)
-        case optionalHolding of
+        metadata <- fetch metadataCid
+        exercise metadataCid UpdateTotalSupply with newSupply = metadata.totalSupply + mintAmount
+
+        -- Create or merge recipient's holding
+        case existingHoldingCid of
           None -> create TokenHolding with
             issuer = issuer
             owner = recipient
@@ -238,112 +234,3 @@ template PartyRegistration
     registrationTime : Time
   where
     signatory party
-    
-    key party : Party
-    maintainer key
-
--- Initialize a new token
-initializeToken : Party -> Text -> Text -> Int -> Int -> Text -> Script (ContractId TokenMetadata)
-initializeToken issuer name currency qPrec pPrec desc = do
-  submit issuer do
-    createCmd TokenMetadata with
-      issuer = issuer
-      tokenName = name
-      currency = currency
-      quantityPrecision = qPrec
-      pricePrecision = pPrec
-      totalSupply = 0.0
-      description = desc
-
--- Register a new party
-registerParty : Party -> Text -> Text -> Script (ContractId PartyRegistration)
-registerParty party email displayName = do
-  now <- getTime
-  submit party do
-    createCmd PartyRegistration with
-      party = party
-      email = email
-      displayName = displayName
-      registrationTime = now
-
--- Mint tokens to a recipient
-mintTokens : Party -> Party -> Text -> Decimal -> Script (ContractId TokenHolding)
-mintTokens issuer recipient tokenName amount = do
-  mintRequestId <- submit issuer do
-    createCmd MintRequest with
-      issuer = issuer
-      recipient = recipient
-      tokenName = tokenName
-      mintAmount = amount
-  
-  submit issuer do
-    exerciseCmd mintRequestId ExecuteMint
-
--- Transfer tokens between parties using proposal-acceptance pattern
-transferTokens : Party -> Party -> Text -> Decimal -> Script (ContractId TokenHolding)
-transferTokens from to tokenName amount = do
-  -- Find the issuer by looking up existing holdings
-  holdings <- query @TokenHolding from
-  case find (\(_, h) -> h.owner == from && h.tokenName == tokenName) holdings of
-    None -> abort "No holding found for transfer"
-    Some (holdingId, holding) -> do
-      -- Step 1: Create transfer proposal
-      proposalId <- submit from do
-        exerciseCmd holdingId ProposeTransfer with
-          newOwner = to
-          transferAmount = amount
-      
-      -- Step 2: Recipient accepts the transfer
-      (newHolding, _) <- submit to do
-        exerciseCmd proposalId AcceptTransfer
-      
-      return newHolding
-
--- Burn tokens
-burnTokens : Party -> Text -> Decimal -> Script ()
-burnTokens owner tokenName amount = do
-  -- Find the holding to burn from
-  holdings <- query @TokenHolding owner
-  case find (\(_, h) -> h.owner == owner && h.tokenName == tokenName) holdings of
-    None -> abort "No holding found for burning"
-    Some (holdingId, _) -> do
-      submit owner do
-        exerciseCmd holdingId Burn with burnAmount = amount
-      return ()
-
--- Get all holdings for a party
-getHoldingsForParty : Party -> Script [(ContractId TokenHolding, TokenHolding)]
-getHoldingsForParty party = do
-  query @TokenHolding party
-
--- Get token metadata
-getTokenMetadata : Party -> Text -> Script (Optional (ContractId TokenMetadata, TokenMetadata))
-getTokenMetadata issuer tokenName = do
-  metadataContracts <- query @TokenMetadata issuer
-  case find (\(_, metadata) -> metadata.issuer == issuer && metadata.tokenName == tokenName) metadataContracts of
-    None -> return None
-    Some result -> return (Some result)
-
--- Demo setup script
-setupDemo : Script ()
-setupDemo = do
-  -- Allocate parties
-  alice <- allocatePartyWithHint "Alice" (PartyIdHint "Alice")
-  bob <- allocatePartyWithHint "Bob" (PartyIdHint "Bob")
-  tokenIssuer <- allocatePartyWithHint "TokenIssuer" (PartyIdHint "TokenIssuer")
-  
-  -- Register parties
-  registerParty alice "alice@example.com" "Alice"
-  registerParty bob "bob@example.com" "Bob"
-  registerParty tokenIssuer "issuer@example.com" "Token Issuer"
-  
-  -- Initialize a token
-  initializeToken tokenIssuer "DEMO" "USD" 2 2 "Demo token for testing"
-  
-  -- Mint some tokens to Alice
-  mintTokens tokenIssuer alice "DEMO" 1000.0
-  
-  -- Transfer some tokens from Alice to Bob
-  transferTokens alice bob "DEMO" 250.0
-  
-  return ()

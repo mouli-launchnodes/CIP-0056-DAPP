@@ -1,0 +1,34 @@
+{-# LANGUAGE NoDamlSyntax #-}
+{-# LANGUAGE NoImplicitPrelude #-}
+{-# LANGUAGE NoOverloadedStrings #-}
+{-# LANGUAGE TypeOperators #-}
+{-# LANGUAGE UndecidableInstances #-}
+{-# LANGUAGE AllowAmbiguousTypes #-}
+{-# LANGUAGE MagicHash #-}
+{-# LANGUAGE DatatypeContexts #-}
+{-# OPTIONS_GHC -Wno-unused-imports -Wno-missing-methods -Wno-deprecations -Wno-x-crypto -Wno-x-exceptions #-}
+module DA.Internal.Exception (
+        module DA.Internal.Exception,
+        Pkg_4d728ddeaa8c7c40f92b1226a7df1d371d898ffaba3cb8f3e0890fb9bde2531d.DA.Internal.Exception.ActionCatch(..),
+        Pkg_4d728ddeaa8c7c40f92b1226a7df1d371d898ffaba3cb8f3e0890fb9bde2531d.DA.Internal.Exception.ActionThrow(..),
+        Pkg_4d728ddeaa8c7c40f92b1226a7df1d371d898ffaba3cb8f3e0890fb9bde2531d.DA.Internal.Exception.DamlException(..),
+        Pkg_4d728ddeaa8c7c40f92b1226a7df1d371d898ffaba3cb8f3e0890fb9bde2531d.DA.Internal.Exception.HasFromAnyException(..),
+        Pkg_4d728ddeaa8c7c40f92b1226a7df1d371d898ffaba3cb8f3e0890fb9bde2531d.DA.Internal.Exception.HasMessage(..),
+        Pkg_4d728ddeaa8c7c40f92b1226a7df1d371d898ffaba3cb8f3e0890fb9bde2531d.DA.Internal.Exception.HasThrow(..),
+        Pkg_4d728ddeaa8c7c40f92b1226a7df1d371d898ffaba3cb8f3e0890fb9bde2531d.DA.Internal.Exception.HasToAnyException(..),
+        type CurrentSdk.DA.Exception.PreconditionFailed.PreconditionFailed(CurrentSdk.DA.Exception.PreconditionFailed.PreconditionFailed),
+        type CurrentSdk.DA.Exception.AssertionFailed.AssertionFailed(CurrentSdk.DA.Exception.AssertionFailed.AssertionFailed),
+        type CurrentSdk.DA.Exception.ArithmeticError.ArithmeticError(CurrentSdk.DA.Exception.ArithmeticError.ArithmeticError),
+        type CurrentSdk.DA.Exception.GeneralError.GeneralError(CurrentSdk.DA.Exception.GeneralError.GeneralError)
+    ) where
+import CurrentSdk.DA.Exception.ArithmeticError
+import CurrentSdk.DA.Exception.AssertionFailed
+import CurrentSdk.DA.Exception.GeneralError
+import CurrentSdk.DA.Exception.PreconditionFailed
+import Pkg_4d728ddeaa8c7c40f92b1226a7df1d371d898ffaba3cb8f3e0890fb9bde2531d.DA.Internal.Exception
+import DA.Internal.Prelude ()
+type Exception e =
+    ((Pkg_4d728ddeaa8c7c40f92b1226a7df1d371d898ffaba3cb8f3e0890fb9bde2531d.DA.Internal.Exception.HasThrow e),
+     (Pkg_4d728ddeaa8c7c40f92b1226a7df1d371d898ffaba3cb8f3e0890fb9bde2531d.DA.Internal.Exception.HasMessage e),
+     (Pkg_4d728ddeaa8c7c40f92b1226a7df1d371d898ffaba3cb8f3e0890fb9bde2531d.DA.Internal.Exception.HasToAnyException e),
+     (Pkg_4d728ddeaa8c7c40f92b1226a7df1d371d898ffaba3cb8f3e0890fb9bde2531d.DA.Internal.Exception.HasFromAnyException e))

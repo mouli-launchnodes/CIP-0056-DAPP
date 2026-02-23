@@ -92,8 +92,22 @@ export async function POST(request: NextRequest) {
         }, { status: 422 })
       }
 
+      // Provide more specific error messages for common gRPC errors
+      const msg = error.message
+      if (msg.includes('PERMISSION_DENIED')) {
+        return NextResponse.json(
+          { error: 'Permission denied. The recipient party may not have the required rights. Please try logging out and re-onboarding.' },
+          { status: 403 }
+        )
+      }
+      if (msg.includes('UNAVAILABLE') || msg.includes('DEADLINE_EXCEEDED')) {
+        return NextResponse.json(
+          { error: 'Canton ledger is temporarily unavailable. Please try again in a moment.' },
+          { status: 503 }
+        )
+      }
       return NextResponse.json(
-        { error: error.message },
+        { error: msg },
         { status: 400 }
       )
     }

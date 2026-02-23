@@ -1,0 +1,113 @@
+-- CIP0056 Token Test/Demo Scripts
+-- Separated from CIP0056Token.daml to avoid daml-script dependency in production DAR
+
+module CIP0056TokenTest where
+
+import Daml.Script
+import CIP0056Token
+
+-- Initialize a new token
+initializeToken : Party -> Text -> Text -> Int -> Int -> Text -> Script (ContractId TokenMetadata)
+initializeToken issuer name currency qPrec pPrec desc = do
+  submit issuer do
+    createCmd TokenMetadata with
+      issuer = issuer
+      tokenName = name
+      currency = currency
+      quantityPrecision = qPrec
+      pricePrecision = pPrec
+      totalSupply = 0.0
+      description = desc
+
+-- Register a new party
+registerParty : Party -> Text -> Text -> Script (ContractId PartyRegistration)
+registerParty party email displayName = do
+  now <- getTime
+  submit party do
+    createCmd PartyRegistration with
+      party = party
+      email = email
+      displayName = displayName
+      registrationTime = now
+
+-- Mint tokens to a recipient
+mintTokens : Party -> Party -> Text -> Decimal -> Script (ContractId TokenHolding)
+mintTokens issuer recipient tokenName amount = do
+  mintRequestId <- submit issuer do
+    createCmd MintRequest with
+      issuer = issuer
+      recipient = recipient
+      tokenName = tokenName
+      mintAmount = amount
+
+  submit issuer do
+    exerciseCmd mintRequestId ExecuteMint
+
+-- Transfer tokens between parties using proposal-acceptance pattern
+transferTokens : Party -> Party -> Text -> Decimal -> Script (ContractId TokenHolding)
+transferTokens from to tokenName amount = do
+  -- Find the issuer by looking up existing holdings
+  holdings <- query @TokenHolding from
+  case find (\(_, h) -> h.owner == from && h.tokenName == tokenName) holdings of
+    None -> abort "No holding found for transfer"
+    Some (holdingId, holding) -> do
+      -- Step 1: Create transfer proposal
+      proposalId <- submit from do
+        exerciseCmd holdingId ProposeTransfer with
+          newOwner = to
+          transferAmount = amount
+
+      -- Step 2: Recipient accepts the transfer
+      (newHolding, _) <- submit to do
+        exerciseCmd proposalId AcceptTransfer
+
+      return newHolding
+
+-- Burn tokens
+burnTokens : Party -> Text -> Decimal -> Script ()
+burnTokens owner tokenName amount = do
+  -- Find the holding to burn from
+  holdings <- query @TokenHolding owner
+  case find (\(_, h) -> h.owner == owner && h.tokenName == tokenName) holdings of
+    None -> abort "No holding found for burning"
+    Some (holdingId, _) -> do
+      submit owner do
+        exerciseCmd holdingId Burn with burnAmount = amount
+      return ()
+
+-- Get all holdings for a party
+getHoldingsForParty : Party -> Script [(ContractId TokenHolding, TokenHolding)]
+getHoldingsForParty party = do
+  query @TokenHolding party
+
+-- Get token metadata
+getTokenMetadata : Party -> Text -> Script (Optional (ContractId TokenMetadata, TokenMetadata))
+getTokenMetadata issuer tokenName = do
+  metadataContracts <- query @TokenMetadata issuer
+  case find (\(_, metadata) -> metadata.issuer == issuer && metadata.tokenName == tokenName) metadataContracts of
+    None -> return None
+    Some result -> return (Some result)
+
+-- Demo setup script
+setupDemo : Script ()
+setupDemo = do
+  -- Allocate parties
+  alice <- allocatePartyWithHint "Alice" (PartyIdHint "Alice")
+  bob <- allocatePartyWithHint "Bob" (PartyIdHint "Bob")
+  tokenIssuer <- allocatePartyWithHint "TokenIssuer" (PartyIdHint "TokenIssuer")
+
+  -- Register parties
+  registerParty alice "alice@example.com" "Alice"
+  registerParty bob "bob@example.com" "Bob"
+  registerParty tokenIssuer "issuer@example.com" "Token Issuer"
+
+  -- Initialize a token
+  initializeToken tokenIssuer "DEMO" "USD" 2 2 "Demo token for testing"
+
+  -- Mint some tokens to Alice
+  mintTokens tokenIssuer alice "DEMO" 1000.0
+
+  -- Transfer some tokens from Alice to Bob
+  transferTokens alice bob "DEMO" 250.0
+
+  return ()

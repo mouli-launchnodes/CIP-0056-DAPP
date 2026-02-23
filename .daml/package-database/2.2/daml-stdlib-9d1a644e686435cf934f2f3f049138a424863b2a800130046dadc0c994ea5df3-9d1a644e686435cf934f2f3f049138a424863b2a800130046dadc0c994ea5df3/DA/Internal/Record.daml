@@ -1,0 +1,18 @@
+{-# LANGUAGE NoDamlSyntax #-}
+{-# LANGUAGE NoImplicitPrelude #-}
+{-# LANGUAGE NoOverloadedStrings #-}
+{-# LANGUAGE TypeOperators #-}
+{-# LANGUAGE UndecidableInstances #-}
+{-# LANGUAGE AllowAmbiguousTypes #-}
+{-# LANGUAGE MagicHash #-}
+{-# LANGUAGE DatatypeContexts #-}
+{-# OPTIONS_GHC -Wno-unused-imports -Wno-missing-methods -Wno-deprecations -Wno-x-crypto -Wno-x-exceptions #-}
+module DA.Internal.Record (
+        module DA.Internal.Record,
+        Pkg_4d728ddeaa8c7c40f92b1226a7df1d371d898ffaba3cb8f3e0890fb9bde2531d.DA.Internal.Record.GetField(..),
+        Pkg_4d728ddeaa8c7c40f92b1226a7df1d371d898ffaba3cb8f3e0890fb9bde2531d.DA.Internal.Record.SetField(..)
+    ) where
+import Pkg_4d728ddeaa8c7c40f92b1226a7df1d371d898ffaba3cb8f3e0890fb9bde2531d.DA.Internal.Record
+type HasField x r a =
+    ((Pkg_4d728ddeaa8c7c40f92b1226a7df1d371d898ffaba3cb8f3e0890fb9bde2531d.DA.Internal.Record.GetField x r a),
+     (Pkg_4d728ddeaa8c7c40f92b1226a7df1d371d898ffaba3cb8f3e0890fb9bde2531d.DA.Internal.Record.SetField x r a))

@@ -1,0 +1,21 @@
+{-# LANGUAGE NoDamlSyntax #-}
+{-# LANGUAGE NoImplicitPrelude #-}
+{-# LANGUAGE NoOverloadedStrings #-}
+{-# LANGUAGE TypeOperators #-}
+{-# LANGUAGE UndecidableInstances #-}
+{-# LANGUAGE AllowAmbiguousTypes #-}
+{-# LANGUAGE MagicHash #-}
+{-# LANGUAGE DatatypeContexts #-}
+{-# OPTIONS_GHC -Wno-unused-imports -Wno-missing-methods -Wno-deprecations -Wno-x-crypto -Wno-x-exceptions #-}
+module DA.Semigroup (
+        module DA.Semigroup,
+        type CurrentSdk.DA.Semigroup.Types.Min(CurrentSdk.DA.Semigroup.Types.Min),
+        type CurrentSdk.DA.Semigroup.Types.Max(CurrentSdk.DA.Semigroup.Types.Max)
+    ) where
+import DA.Internal.Exception ()
+import DA.Internal.Fail ()
+import DA.Internal.Interface.AnyView ()
+import DA.Internal.Prelude ()
+import DA.Internal.Template.Functions ()
+import Pkg_4d728ddeaa8c7c40f92b1226a7df1d371d898ffaba3cb8f3e0890fb9bde2531d.DA.Semigroup
+import CurrentSdk.DA.Semigroup.Types

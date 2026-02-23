@@ -1,0 +1,40 @@
+{-# LANGUAGE NoDamlSyntax #-}
+{-# LANGUAGE NoImplicitPrelude #-}
+{-# LANGUAGE NoOverloadedStrings #-}
+{-# LANGUAGE TypeOperators #-}
+{-# LANGUAGE UndecidableInstances #-}
+{-# LANGUAGE AllowAmbiguousTypes #-}
+{-# LANGUAGE MagicHash #-}
+{-# LANGUAGE DatatypeContexts #-}
+{-# OPTIONS_GHC -Wno-unused-imports -Wno-missing-methods -Wno-deprecations -Wno-x-exceptions -Wno-x-ledger-time -Wno-x-crypto #-}
+module DA.Internal.LF (
+        module DA.Internal.LF,
+        Pkg_9d1a644e686435cf934f2f3f049138a424863b2a800130046dadc0c994ea5df3.DA.Internal.LF.CanAbort(..),
+        Pkg_9d1a644e686435cf934f2f3f049138a424863b2a800130046dadc0c994ea5df3.DA.Internal.LF.HasTime(..)
+    ) where
+import CurrentSdk.DA.Internal.LF
+import Pkg_9d1a644e686435cf934f2f3f049138a424863b2a800130046dadc0c994ea5df3.DA.Internal.LF
+import CurrentSdk.DA.Internal.Prelude
+import DA.Internal.Prelude ()
+import CurrentSdk.Data.String
+import CurrentSdk.GHC.Err
+import CurrentSdk.GHC.Types
+partyToText ::
+  (CurrentSdk.DA.Internal.LF.Party -> CurrentSdk.GHC.Types.Text)
+partyToText _
+  = (CurrentSdk.GHC.Err.error
+       (CurrentSdk.Data.String.fromString "data-dependency stub"))
+partyFromText ::
+  (CurrentSdk.GHC.Types.Text
+   -> (CurrentSdk.DA.Internal.Prelude.Optional CurrentSdk.DA.Internal.LF.Party))
+partyFromText _
+  = (CurrentSdk.GHC.Err.error
+       (CurrentSdk.Data.String.fromString "data-dependency stub"))
+coerceContractId ::
+  (forall a.
+   (forall b.
+    ((CurrentSdk.DA.Internal.LF.ContractId a)
+     -> (CurrentSdk.DA.Internal.LF.ContractId b))))
+coerceContractId _
+  = (CurrentSdk.GHC.Err.error
+       (CurrentSdk.Data.String.fromString "data-dependency stub"))

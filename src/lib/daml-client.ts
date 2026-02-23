@@ -50,7 +50,7 @@ import { TEMPLATE_IDS } from './template-ids'
 export { TEMPLATE_IDS }
 
 // gRPC client
-import { getGrpcClient } from './grpc-ledger-client'
+import { getGrpcClient, cidValue, optValue } from './grpc-ledger-client'
 
 class DamlLedgerClient {
   constructor() {
@@ -164,58 +164,115 @@ class DamlLedgerClient {
     try {
       console.log('Getting all token metadata via gRPC')
 
-
       const grpc = getGrpcClient()
 
-      // If no specific party is provided, dynamically fetch all parties from the ledger
+      // If no specific party is provided, discover tokens via local parties or holdings
       if (!party) {
-        const allTokens: Array<{ contractId: string; metadata: TokenMetadata }> = []
-
-        let knownParties: string[] = []
-        try {
-          const partyList = await grpc.listKnownParties()
-          knownParties = partyList.map(p => p.party)
-          console.log(`Found ${knownParties.length} parties on ledger for token query`)
-        } catch (error) {
-          console.log('Failed to fetch parties for token query:', error)
-        }
-
-        for (const queryParty of knownParties) {
-          try {
-            const contracts = await grpc.queryContracts(TEMPLATE_IDS.TokenMetadata, queryParty)
-            for (const c of contracts) {
-              allTokens.push({
-                contractId: c.contractId,
-                metadata: this.parseTokenMetadata(c.payload)
-              })
-            }
-          } catch (error) {
-            console.log(`Could not query tokens for party ${queryParty}:`, error)
-          }
-        }
-
-        // Remove duplicates based on contractId
-        const uniqueTokens = allTokens.filter((token, index, self) =>
-          index === self.findIndex(t => t.contractId === token.contractId)
-        )
-
-        console.log(`Found ${uniqueTokens.length} unique tokens`)
-        return uniqueTokens
+        return await this.discoverAllTokens(grpc)
       }
 
       // Query as the specific requesting party
       const contracts = await grpc.queryContracts(TEMPLATE_IDS.TokenMetadata, party)
 
-      console.log(`Found ${contracts.length} tokens from DAML ledger`)
+      if (contracts.length > 0) {
+        console.log(`Found ${contracts.length} tokens from DAML ledger`)
+        return contracts.map(c => ({
+          contractId: c.contractId,
+          metadata: this.parseTokenMetadata(c.payload)
+        }))
+      }
 
-      return contracts.map(c => ({
-        contractId: c.contractId,
-        metadata: this.parseTokenMetadata(c.payload)
-      }))
+      // Party can't see TokenMetadata directly (not the issuer).
+      // Discover tokens via the party's holdings → find issuer → query metadata as issuer.
+      console.log(`Party has 0 visible TokenMetadata, trying holdings-based discovery`)
+      return await this.discoverTokensViaHoldings(grpc, party)
 
     } catch (error) {
       console.error('Failed to get tokens:', error)
       throw new Error(`Failed to get tokens: ${error instanceof Error ? error.message : 'Unknown error'}`)
+    }
+  }
+
+  // Discover tokens by querying local parties for TokenMetadata
+  private async discoverAllTokens(grpc: ReturnType<typeof getGrpcClient>): Promise<Array<{ contractId: string; metadata: TokenMetadata }>> {
+    const allTokens: Array<{ contractId: string; metadata: TokenMetadata }> = []
+
+    let localParties: string[] = []
+    try {
+      const partyList = await grpc.listKnownParties()
+      localParties = partyList.filter(p => p.isLocal).map(p => p.party)
+      console.log(`Found ${localParties.length} local parties on participant for token query`)
+    } catch (error) {
+      console.log('Failed to fetch parties for token query:', error)
+    }
+
+    for (const queryParty of localParties) {
+      try {
+        const contracts = await grpc.queryContracts(TEMPLATE_IDS.TokenMetadata, queryParty)
+        for (const c of contracts) {
+          allTokens.push({
+            contractId: c.contractId,
+            metadata: this.parseTokenMetadata(c.payload)
+          })
+        }
+      } catch (error) {
+        console.log(`Could not query tokens for party ${queryParty}:`, error)
+      }
+    }
+
+    // Remove duplicates based on contractId
+    const uniqueTokens = allTokens.filter((token, index, self) =>
+      index === self.findIndex(t => t.contractId === token.contractId)
+    )
+
+    console.log(`Found ${uniqueTokens.length} unique tokens`)
+    return uniqueTokens
+  }
+
+  // Discover tokens via a party's holdings (for parties that aren't issuers)
+  private async discoverTokensViaHoldings(
+    grpc: ReturnType<typeof getGrpcClient>,
+    party: string
+  ): Promise<Array<{ contractId: string; metadata: TokenMetadata }>> {
+    try {
+      // Get this party's holdings to find which issuers they interact with
+      const holdings = await grpc.queryContracts(TEMPLATE_IDS.TokenHolding, party, { owner: party })
+      if (holdings.length === 0) {
+        console.log('No holdings found for token discovery')
+        return []
+      }
+
+      // Collect unique issuers from holdings
+      const issuers = [...new Set(holdings.map(h => h.payload.issuer as string))]
+      console.log(`Found ${holdings.length} holdings from ${issuers.length} issuer(s) — querying metadata`)
+
+      const allTokens: Array<{ contractId: string; metadata: TokenMetadata }> = []
+      for (const issuer of issuers) {
+        try {
+          // Ensure we have rights to query as the issuer
+          await this.ensurePartyRights(issuer)
+          const contracts = await grpc.queryContracts(TEMPLATE_IDS.TokenMetadata, issuer)
+          for (const c of contracts) {
+            allTokens.push({
+              contractId: c.contractId,
+              metadata: this.parseTokenMetadata(c.payload)
+            })
+          }
+        } catch (error) {
+          console.log(`Could not query token metadata via issuer ${(issuer as string).slice(0, 30)}...:`, error)
+        }
+      }
+
+      // Remove duplicates
+      const uniqueTokens = allTokens.filter((token, index, self) =>
+        index === self.findIndex(t => t.contractId === token.contractId)
+      )
+
+      console.log(`Discovered ${uniqueTokens.length} tokens via holdings`)
+      return uniqueTokens
+    } catch (error) {
+      console.log('Holdings-based token discovery failed:', error)
+      return []
     }
   }
 
@@ -330,13 +387,29 @@ class DamlLedgerClient {
 
       console.log('MintRequest created:', mintRequestResult)
 
-      // Step 2: Exercise the ExecuteMint choice
+      // Step 2: Look up TokenMetadata CID and existing holding for recipient
+      const metadataContracts = await grpc.queryContracts(TEMPLATE_IDS.TokenMetadata, params.issuer)
+      const metadataContract = metadataContracts.find(c => c.payload.tokenName === params.tokenName)
+      if (!metadataContract) {
+        throw new Error(`TokenMetadata not found for token ${params.tokenName}`)
+      }
+
+      // Check for existing holding to merge
+      const holdingContracts = await grpc.queryContracts(TEMPLATE_IDS.TokenHolding, params.issuer)
+      const existingHolding = holdingContracts.find(
+        c => c.payload.owner === params.recipient && c.payload.tokenName === params.tokenName
+      )
+
+      // Step 3: Exercise the ExecuteMint choice with contract ID references
       console.log('Exercising ExecuteMint choice')
       const mintResult = await grpc.exerciseChoice(
         TEMPLATE_IDS.MintRequest,
         mintRequestResult.contractId,
         'ExecuteMint',
-        {},
+        {
+          metadataCid: cidValue(metadataContract.contractId),
+          existingHoldingCid: optValue(existingHolding ? cidValue(existingHolding.contractId) : null),
+        },
         params.issuer
       )
 
@@ -480,6 +553,34 @@ class DamlLedgerClient {
     }
   }
 
+  // Ensure the service account has can_act_as + can_read_as for a party.
+  // No-op if CANTON_USER_ID is not set (sandbox) or if rights already exist.
+  private async ensurePartyRights(partyId: string): Promise<void> {
+    const serviceUserId = process.env.CANTON_USER_ID
+    if (!serviceUserId) return  // sandbox mode — no auth needed
+
+    const grpc = getGrpcClient()
+    try {
+      // Quick check: try a lightweight query. If it succeeds, rights exist.
+      await grpc.getLedgerEnd()  // uses auth token but not party-specific rights
+      // Try querying as the party — if this fails with PERMISSION_DENIED, grant rights
+      await grpc.queryContracts(TEMPLATE_IDS.TransferProposal, partyId)
+    } catch (error: any) {
+      const msg = error?.message || ''
+      if (msg.includes('PERMISSION_DENIED') || error?.grpcCode === 7) {
+        console.log(`[ensurePartyRights] No rights for ${partyId.slice(0, 40)}... — granting now`)
+        try {
+          await grpc.grantUserRights(serviceUserId, partyId)
+          console.log(`[ensurePartyRights] Rights granted for ${partyId.slice(0, 40)}...`)
+        } catch (grantError: any) {
+          console.error(`[ensurePartyRights] Failed to grant rights:`, grantError?.message || grantError)
+          throw new Error(`Cannot grant ledger rights for recipient party. Please ask the recipient to log out, clear browser data, and re-onboard.`)
+        }
+      }
+      // For non-PERMISSION_DENIED errors (e.g., UNAVAILABLE), ignore — the main flow will handle them
+    }
+  }
+
   // Accept a transfer proposal
   async acceptTransferProposal(params: {
     recipientPartyId: string
@@ -488,29 +589,66 @@ class DamlLedgerClient {
     try {
       console.log('Accepting transfer proposal via gRPC:', params)
 
-
       const grpc = getGrpcClient()
+
+      // Ensure service account has rights for recipient party before any queries
+      await this.ensurePartyRights(params.recipientPartyId)
+
+      // Query for proposal details to find tokenName, issuer, and currentOwner
+      const proposals = await grpc.queryContracts(TEMPLATE_IDS.TransferProposal, params.recipientPartyId)
+      const proposal = proposals.find(p => p.contractId === params.proposalId)
+
+      if (!proposal) {
+        console.log(`Proposal ${params.proposalId} not found among ${proposals.length} proposals for ${params.recipientPartyId}`)
+        proposals.forEach(p => console.log(`  - found: ${p.contractId}`))
+        return {
+          transactionId: params.proposalId,
+          method: 'stale_proposal_cleanup',
+          message: 'Transfer proposal not found. It may have already been accepted or rejected.'
+        }
+      }
+
+      const { issuer, tokenName, currentOwner } = proposal.payload as any
+      console.log(`Proposal details: issuer=${(issuer as string).slice(0,30)}..., token=${tokenName}, sender=${(currentOwner as string).slice(0,30)}...`)
+
+      // Look up existing holdings for merge (best-effort — pass None if not found)
+      let existingRecipientCid: unknown = null
+      let existingSenderCid: unknown = null
+      const holdings = await grpc.queryContracts(TEMPLATE_IDS.TokenHolding, params.recipientPartyId)
+      const recipientHolding = holdings.find(
+        h => h.payload.owner === params.recipientPartyId && h.payload.tokenName === tokenName
+      )
+      // Sender's holding is typically not visible to recipient — will be None
+      const senderHolding = holdings.find(
+        h => h.payload.owner === currentOwner && h.payload.tokenName === tokenName
+      )
+      if (recipientHolding) existingRecipientCid = cidValue(recipientHolding.contractId)
+      if (senderHolding) existingSenderCid = cidValue(senderHolding.contractId)
+
+      const exerciseArgs = {
+        existingRecipientHoldingCid: optValue(existingRecipientCid),
+        existingSenderHoldingCid: optValue(existingSenderCid),
+      }
 
       try {
         await grpc.exerciseChoice(
           TEMPLATE_IDS.TransferProposal,
           params.proposalId,
           'AcceptTransfer',
-          {},
-          params.recipientPartyId
+          exerciseArgs,
+          params.recipientPartyId,
+          [issuer as string]  // Include issuer in readAs for visibility
         )
 
         console.log('Transfer accepted successfully')
-
         return {
           transactionId: params.proposalId,
           method: 'proposal_acceptance',
           message: 'Transfer proposal accepted successfully'
         }
-      } catch (exerciseError) {
+      } catch (exerciseError: any) {
         const errorMsg = exerciseError instanceof Error ? exerciseError.message : 'Unknown error'
 
-        // Handle stale proposal (CONTRACT_NOT_FOUND)
         if (errorMsg.includes('CONTRACT_NOT_FOUND')) {
           console.log('Detected stale proposal - referenced contract no longer exists')
           return {
@@ -547,18 +685,39 @@ class DamlLedgerClient {
     try {
       console.log('Rejecting transfer proposal via gRPC:', params)
 
-
       const grpc = getGrpcClient()
+
+      // Ensure service account has rights for recipient party
+      await this.ensurePartyRights(params.recipientPartyId)
+
+      // Query for proposal details to look up sender's existing holding
+      const proposals = await grpc.queryContracts(TEMPLATE_IDS.TransferProposal, params.recipientPartyId)
+      const proposal = proposals.find(p => p.contractId === params.proposalId)
+
+      let existingSenderCid: unknown = null
+      let issuerParty: string | undefined
+      if (proposal) {
+        const { issuer, currentOwner, tokenName } = proposal.payload as any
+        issuerParty = issuer as string
+        const holdings = await grpc.queryContracts(TEMPLATE_IDS.TokenHolding, params.recipientPartyId)
+        const senderHolding = holdings.find(
+          h => h.payload.owner === currentOwner && h.payload.tokenName === tokenName
+        )
+        if (senderHolding) existingSenderCid = cidValue(senderHolding.contractId)
+      }
+
       const rejectResult = await grpc.exerciseChoice(
         TEMPLATE_IDS.TransferProposal,
         params.proposalId,
         'RejectTransfer',
-        {},
-        params.recipientPartyId
+        {
+          existingSenderHoldingCid: optValue(existingSenderCid),
+        },
+        params.recipientPartyId,
+        issuerParty ? [issuerParty] : undefined
       )
 
       console.log('Transfer rejected successfully, tokens returned to sender:', rejectResult)
-
       return {
         transactionId: params.proposalId,
         returnedHoldingId: rejectResult.exerciseResult as string | undefined,

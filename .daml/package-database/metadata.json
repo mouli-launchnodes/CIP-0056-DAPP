@@ -1,1 +1,1 @@
-{"directDependencies":["daml-script-2.10.3"],"fingerprintDependencies":[7182553048499056145,13454707255287444376],"moduleRenamings":{}}
+{"directDependencies":["splice-api-token-metadata-v1-1.0.0","splice-api-token-metadata-v1-1.0.0","splice-api-token-holding-v1-1.0.0"],"fingerprintDependencies":[11896743213044952103,7438253532917715384],"moduleRenamings":{}}
